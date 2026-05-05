@@ -17,7 +17,7 @@
 - [ ] **API-04**: Extract Pydantic models into `models/schemas.py`
 - [ ] **API-05**: Organize routes by domain: `routes/auth.py`, `routes/investments.py`, `routes/admin.py`
 - [ ] **API-06**: Remove hardcoded JWT secret fallback — require env var
-- [ ] **API-07**: Add security headers middleware (CORS, CSP, HSTS, X-Frame-Options)
+- [x] **API-07**: Add security headers middleware (CORS, CSP, HSTS, X-Frame-Options)
 - [ ] **API-08**: Add request validation and error handling middleware
 
 ### Frontend Multi-Page (UI)
@@ -45,8 +45,8 @@
 
 - [ ] **SEC-01**: Remove all hardcoded secrets and defaults from source code
 - [ ] **SEC-02**: Add input sanitization on all user-provided parameters
-- [ ] **SEC-03**: Add rate limiting on auth endpoints
-- [ ] **SEC-04**: Add HTTPS redirect middleware (when not in dev mode)
+- [x] **SEC-03**: Add rate limiting on auth endpoints
+- [x] **SEC-04**: Add HTTPS redirect middleware (when not in dev mode)
 - [ ] **SEC-05**: Audit and fix SQL injection risks in raw query construction
 
 ### Documentation (DOCS)

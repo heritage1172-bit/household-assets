@@ -77,6 +77,13 @@
 5. HTTPS redirect middleware active in production mode
 6. Security scan (grep + manual review) shows no obvious vulnerabilities
 
+**Plans:** 3 plans
+
+Plans:
+- [x] 04-01-PLAN.md — Security headers, HTTPS redirect, and rate limiting infrastructure
+- [ ] 04-02-PLAN.md — Rate limiting on auth endpoints and input validation (backend + frontend)
+- [ ] 04-03-PLAN.md — SQL injection audit and query construction refactoring
+
 **UI hint:** no
 
 ---
