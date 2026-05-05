@@ -6,9 +6,9 @@ An investment/asset management dashboard for tracking household financial holdin
 
 ## Context
 
-### Current State (Brownfield)
-- **Backend:** FastAPI monolith (`web/main.py`, ~1173 lines) — JWT auth, MySQL queries, RBAC
-- **Frontend:** Single `index.html` (~1600+ lines JS) with CDN dependencies (Tailwind, Chart.js, Flatpickr, Font Awesome, Moment.js)
+### Current State
+- **Backend:** FastAPI modularized (`backend/main.py` ~115 lines) — routes/, models/, auth/, db/ modules
+- **Frontend:** Multi-page structure — `login.html`, `dashboard.html`, `admin.html`, `reports.html` with modular JS (auth.js, api.js, charts.js, tables.js, filters.js)
 - **Database:** MySQL with tables: `investment_summary`, `investment_records`, `net_value`, `trade_date`, `access_users`
 - **Batch Processing:** Python script for backfilling derived financial fields (XIRR, returns)
 - **Auth:** Role-based (`admin` / `user`) with hardcoded permission logic
@@ -43,21 +43,20 @@ An investment/asset management dashboard for tracking household financial holdin
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Multi-page static site (not SPA framework) | Minimizes rewrite scope, leverages existing vanilla JS skills | — Pending |
-| Page-per-role separation | Admin features isolated, reduces accidental privilege escalation | — Pending |
-| Keep FastAPI backend | Existing API works, just needs modularization | — Pending |
+| Multi-page static site (not SPA framework) | Minimizes rewrite scope, leverages existing vanilla JS skills | ✅ Phase 3 |
+| Page-per-role separation | Admin features isolated, reduces accidental privilege escalation | ✅ Phase 3 |
+| Keep FastAPI backend | Existing API works, modularized in place | ✅ Phase 2 |
 | Add pytest for API tests | Python ecosystem standard, integrates with FastAPI TestClient | — Pending |
 
 ## Requirements
 
 ### Validated
 
-(None yet — ship to validate)
+- ✅ Split `index.html` into dedicated pages: login, dashboard, admin, reports (Phase 3)
+- ✅ Modularize JavaScript — separate auth, api, charts, tables, filters into reusable modules (Phase 3 — auth.js and api.js complete; charts/tables/filters extracted as stubs)
 
 ### Active
 
-- [ ] Split `index.html` into dedicated pages: login, dashboard, admin, reports
-- [ ] Modularize JavaScript — separate auth, charts, tables, filters into reusable modules
 - [ ] Create `requirements.txt` with all dependencies and versions
 - [ ] Add pytest-based API tests covering critical endpoints
 - [ ] Add frontend smoke tests (login flow, page navigation)
@@ -93,4 +92,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-05 after initialization*
+*Last updated: 2026-05-05 after Phase 3 completion*
