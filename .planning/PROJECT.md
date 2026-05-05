@@ -1,0 +1,96 @@
+# Project: Household Assets — Multi-Page Optimization
+
+## What This Is
+
+An investment/asset management dashboard for tracking household financial holdings. Existing codebase is a functional single-page application (SPA) with FastAPI backend and vanilla HTML/JS frontend. This project optimizes it into a multi-page structure for better maintainability, performance, and role-based access control.
+
+## Context
+
+### Current State (Brownfield)
+- **Backend:** FastAPI monolith (`web/main.py`, ~1173 lines) — JWT auth, MySQL queries, RBAC
+- **Frontend:** Single `index.html` (~1600+ lines JS) with CDN dependencies (Tailwind, Chart.js, Flatpickr, Font Awesome, Moment.js)
+- **Database:** MySQL with tables: `investment_summary`, `investment_records`, `net_value`, `trade_date`, `access_users`
+- **Batch Processing:** Python script for backfilling derived financial fields (XIRR, returns)
+- **Auth:** Role-based (`admin` / `user`) with hardcoded permission logic
+- **Deployment:** Direct `python main.py` via Uvicorn, no build step
+
+### Pain Points
+1. **All users load 1600+ lines of JS** just to see a login form
+2. **Admin and user features coexist** in one DOM, conditional rendering is fragile
+3. **No meaningful URLs** — everything is `/`, refresh loses state
+4. **Single-file maintenance burden** — 1600 lines of mixed HTML/CSS/JS
+5. **No tests** — no automated verification of API or frontend behavior
+6. **No dependency management** — packages manually installed, no `requirements.txt`
+7. **Hardcoded secrets** — JWT secret fallback, DB credentials in env vars with defaults
+
+## Goals
+
+1. **Split frontend into role-based pages** — separate login, dashboard, admin, reports
+2. **Improve code organization** — modular JS, reusable components, clear file structure
+3. **Add dependency management** — `requirements.txt`, lockfile, reproducible environment
+4. **Add automated tests** — API tests, frontend smoke tests
+5. **Improve security posture** — remove hardcoded secrets, add input validation, secure headers
+6. **Maintain existing functionality** — all current features must continue working
+
+## Constraints
+
+- **No framework migration** — keep vanilla JS/Tailwind, no React/Vue rewrite
+- **No database migration** — use existing MySQL schema
+- **Keep CDN dependencies** — don't add build tools or bundlers
+- **Backward compatible** — existing API endpoints continue working
+
+## Key Decisions
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Multi-page static site (not SPA framework) | Minimizes rewrite scope, leverages existing vanilla JS skills | — Pending |
+| Page-per-role separation | Admin features isolated, reduces accidental privilege escalation | — Pending |
+| Keep FastAPI backend | Existing API works, just needs modularization | — Pending |
+| Add pytest for API tests | Python ecosystem standard, integrates with FastAPI TestClient | — Pending |
+
+## Requirements
+
+### Validated
+
+(None yet — ship to validate)
+
+### Active
+
+- [ ] Split `index.html` into dedicated pages: login, dashboard, admin, reports
+- [ ] Modularize JavaScript — separate auth, charts, tables, filters into reusable modules
+- [ ] Create `requirements.txt` with all dependencies and versions
+- [ ] Add pytest-based API tests covering critical endpoints
+- [ ] Add frontend smoke tests (login flow, page navigation)
+- [ ] Remove hardcoded JWT secret fallback
+- [ ] Add security headers middleware (CORS, CSP, HSTS)
+- [ ] Add input validation and sanitization on all endpoints
+- [ ] Document deployment steps and environment setup
+
+### Out of Scope
+
+- **React/Vue/Angular migration** — out of scope to limit rewrite scope; vanilla JS is sufficient
+- **Database schema changes** — existing schema works; no migrations needed
+- **Mobile app** — responsive web is sufficient for now
+- **Real-time updates (WebSockets/SSE)** — polling is sufficient for investment data
+- **OAuth/social login** — existing email/password + JWT is sufficient
+
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
+---
+
+*Last updated: 2026-05-05 after initialization*
