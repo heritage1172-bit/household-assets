@@ -1,0 +1,170 @@
+/**
+ * API module — fetch wrappers and endpoint helpers
+ * All API calls go through this module for consistent error handling and auth
+ */
+
+let apiBaseUrl = '';
+
+/**
+ * Auto-detect API base URL based on environment
+ */
+async function detectApiBaseUrl() {
+    const currentHost = window.location.hostname;
+    if (currentHost.includes('localhost') || currentHost.includes('127.0.0.1')) {
+        apiBaseUrl = 'http://localhost:8000';
+    } else {
+        apiBaseUrl = '';
+    }
+}
+
+/**
+ * Fetch with error handling and auth token injection
+ * @param {string} url - endpoint path (e.g. '/api/login')
+ * @param {object} options - fetch options
+ * @returns {Promise<Response>}
+ */
+async function fetchWithErrorHandling(url, options = {}) {
+    const fullUrl = apiBaseUrl ? `${apiBaseUrl}${url}` : url;
+
+    const token = localStorage.getItem('authToken');
+    if (token) {
+        options.headers = {
+            ...options.headers,
+            'Authorization': `Bearer ${token}`
+        };
+    }
+
+    const response = await fetch(fullUrl, options);
+
+    if (!response.ok) {
+        try {
+            const errorData = await response.json();
+            throw new Error(errorData.message || `HTTP错误: ${response.status}`);
+        } catch (e) {
+            if (e.message.startsWith('HTTP错误')) throw e;
+            throw new Error(`HTTP错误: ${response.status}`);
+        }
+    }
+
+    return response;
+}
+
+/**
+ * Parse JSON response safely
+ * @param {Response} response
+ * @returns {Promise<object>}
+ */
+async function parseResponse(response) {
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('application/json')) {
+        return await response.json();
+    } else {
+        const text = await response.text();
+        const errorMatch = text.match(/<title>([^<]+)<\/title>/);
+        const errorTitle = errorMatch ? errorMatch[1] : '服务器错误';
+        return {
+            success: false,
+            message: `服务器错误: ${errorTitle}`,
+            rawResponse: text
+        };
+    }
+}
+
+// --- Convenience methods ---
+
+async function apiGet(endpoint) {
+    return fetchWithErrorHandling(endpoint, { method: 'GET' });
+}
+
+async function apiPost(endpoint, body) {
+    return fetchWithErrorHandling(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+}
+
+async function apiPut(endpoint, body) {
+    return fetchWithErrorHandling(endpoint, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+}
+
+async function apiDelete(endpoint) {
+    return fetchWithErrorHandling(endpoint, { method: 'DELETE' });
+}
+
+// --- Auth endpoints ---
+
+async function login(username, password) {
+    return apiPost('/api/login', { username, password });
+}
+
+async function getCurrentUser() {
+    const response = await apiGet('/api/me');
+    return parseResponse(response);
+}
+
+async function changePassword(oldPassword, newPassword) {
+    const response = await apiPost('/api/change-password', {
+        old_password: oldPassword,
+        new_password: newPassword
+    });
+    return parseResponse(response);
+}
+
+// --- Admin endpoints ---
+
+async function getUsers() {
+    const response = await apiGet('/api/admin/users');
+    return parseResponse(response);
+}
+
+async function createUser(userData) {
+    const response = await apiPost('/api/admin/users', userData);
+    return parseResponse(response);
+}
+
+async function updateUser(username, userData) {
+    const response = await apiPut(`/api/admin/users/${username}`, userData);
+    return parseResponse(response);
+}
+
+async function deleteUser(username) {
+    const response = await apiDelete(`/api/admin/users/${username}`);
+    return parseResponse(response);
+}
+
+// --- Investment endpoints ---
+
+async function getInitData() {
+    const response = await apiGet('/api/init');
+    return parseResponse(response);
+}
+
+async function getAvailableDates() {
+    const response = await apiGet('/api/available-dates');
+    return parseResponse(response);
+}
+
+async function getFiltersByDate(date, portfolioType = '') {
+    const response = await apiPost('/api/filters-by-date', { date, portfolioType });
+    return parseResponse(response);
+}
+
+async function getHoldersByAccount(account, portfolioType = '') {
+    const response = await apiPost('/api/holders-by-account', { account, portfolioType });
+    return parseResponse(response);
+}
+
+async function getInvestmentData(params) {
+    const response = await apiPost('/api/investment-data', params);
+    return parseResponse(response);
+}
+
+async function getDailyReturns(params) {
+    const response = await apiPost('/api/daily-收益', params);
+    return parseResponse(response);
+}

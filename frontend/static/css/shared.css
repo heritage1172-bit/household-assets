@@ -1,0 +1,197 @@
+/* ============================================================
+   Household Assets — Shared Styles
+   Used by all pages: login, dashboard, admin, reports
+   ============================================================ */
+
+@layer utilities {
+    .content-auto {
+        content-visibility: auto;
+    }
+    .gradient-bg {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .card-shadow {
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    }
+    .hover-lift {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .hover-lift:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.15);
+    }
+}
+
+/* ---------------------- 动画 ---------------------- */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes bounceSubtle {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* ---------------------- 工具类 ---------------------- */
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+
+.table-container {
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.filter-container {
+    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    border: 1px solid #e2e8f0;
+}
+
+.stat-card {
+    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+    border: 1px solid #e2e8f0;
+    transition: all 0.3s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.1);
+}
+
+.loading-spinner {
+    border: 4px solid #f3f4f6;
+    border-top: 4px solid #3b82f6;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+}
+
+.modal-backdrop {
+    backdrop-filter: blur(8px);
+}
+
+/* ---------------------- 导航 ---------------------- */
+.nav-link {
+    padding: 0.5rem 1rem;
+    border-radius: 0.375rem;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.nav-link.active {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+.nav-link:not(.active) {
+    background-color: transparent;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.nav-link:hover:not(.active) {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: rgba(255, 255, 255, 0.95);
+}
+
+/* ---------------------- 表格 ---------------------- */
+.resizable-th {
+    position: relative;
+    user-select: none;
+}
+
+.resize-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 5px;
+    height: 100%;
+    background-color: transparent;
+    cursor: col-resize;
+}
+
+.resize-handle:hover {
+    background-color: #3b82f6;
+}
+
+.resizable-table th .sortable-header {
+    font-size: 1rem;
+}
+
+.sortable-header {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.sort-indicator {
+    color: #9ca3af;
+    font-size: 0.75rem;
+}
+
+.sort-indicator.active {
+    color: #1e40af;
+}
+
+/* ---------------------- 统计区域 ---------------------- */
+#statisticsSection {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+/* ---------------------- Flatpickr 覆盖 ---------------------- */
+#dateFilter {
+    width: 180px;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.9rem;
+}
+
+.flatpickr-calendar {
+    width: 310px;
+    font-size: 0.85rem;
+}
+
+.flatpickr-day {
+    height: 30px;
+    width: 30px;
+    line-height: 30px;
+}
+
+#portfolioTypeFilter {
+    width: 180px;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.9rem;
+}
+
+#accountFilter {
+    width: 180px;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.9rem;
+}
+
+#holderFilter {
+    width: 180px;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.9rem;
+}
