@@ -43,3 +43,25 @@ class PasswordChangeModel(BaseModel):
     """修改密码请求模型"""
     old_password: str
     new_password: str
+
+
+class PermissionEntry(BaseModel):
+    """权限配置条目"""
+    account: str
+    holder: str
+    coefficient: float
+
+
+class AdminUserCreate(BaseModel):
+    """管理员创建用户请求模型"""
+    username: str
+    password: str
+    role: str  # "admin" or "user"
+    permissions: Optional[list] = None  # list of {account, holder, coefficient}
+
+
+class AdminUserUpdate(BaseModel):
+    """管理员更新用户请求模型"""
+    password: Optional[str] = None
+    role: Optional[str] = None
+    permissions: Optional[list] = None

@@ -65,6 +65,15 @@ def get_current_username(request: Request) -> str:
         raise HTTPException(status_code=401, detail="无效的令牌")
 
 
+def require_admin(request: Request) -> str:
+    """验证当前用户是否为管理员，返回用户名"""
+    username = get_current_username(request)
+    perms = get_user_permissions(username)
+    if perms.get("type") != "all":
+        raise HTTPException(status_code=403, detail="无权访问：需要管理员权限")
+    return username
+
+
 # ---------------------- 权限工具 ----------------------
 def get_user_permissions(username: str) -> dict:
     """获取用户权限配置"""

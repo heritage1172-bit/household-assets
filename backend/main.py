@@ -5,8 +5,9 @@ from typing import Dict, Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
 
 from db.connection import get_db_connection
 from routes import auth, investments, admin
@@ -28,6 +29,9 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# 静态文件服务
+app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
+
 # CORS 跨域配置
 app.add_middleware(
     CORSMiddleware,
@@ -36,6 +40,11 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# 根路径重定向到登录页
+@app.get("/", include_in_schema=False)
+async def root_redirect():
+    return RedirectResponse(url="/login.html")
 
 # 注册路由
 app.include_router(auth.router)
