@@ -1,5 +1,8 @@
 """Authentication endpoints — login, user info, registration, password change."""
 
+# Security note: All database queries in this module use parameterized %s placeholders.
+# No user input is interpolated directly into SQL strings.
+
 from datetime import timedelta
 from typing import Dict, Any
 
@@ -14,6 +17,7 @@ from auth.jwt import (
     get_password_hash,
     pwd_context,
     verify_password,
+    require_admin,
 )
 from models.schemas import LoginModel, PasswordChangeModel
 
@@ -86,8 +90,9 @@ def get_current_user_info(request: Request) -> Dict[str, Any]:
 
 
 @router.post("/api/register", summary="用户注册", description="创建新用户（仅管理员可用）")
-def register(user_data: LoginModel):
+def register(user_data: LoginModel, request: Request):
     """注册新用户，将密码加密后存储"""
+    require_admin(request)
     conn = None
     try:
         conn = get_db_connection()

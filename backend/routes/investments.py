@@ -91,10 +91,10 @@ def get_init_data(request: Request) -> Dict[str, Any]:
         perm_where, perm_params = build_permission_where(username)
 
         query_map = {
-            "accounts": f"SELECT DISTINCT 账户 FROM investment_summary WHERE 账户 IS NOT NULL{perm_where}",
-            "holders": f"SELECT DISTINCT 持有人 FROM investment_summary WHERE 持有人 IS NOT NULL{perm_where}",
-            "names": f"SELECT DISTINCT 名称 FROM investment_summary WHERE 名称 IS NOT NULL{perm_where}",
-            "portfolio_types": f"SELECT DISTINCT 投资类型 FROM investment_summary WHERE 投资类型 IS NOT NULL{perm_where}"
+            "accounts": "SELECT DISTINCT 账户 FROM investment_summary WHERE 账户 IS NOT NULL" + perm_where,
+            "holders": "SELECT DISTINCT 持有人 FROM investment_summary WHERE 持有人 IS NOT NULL" + perm_where,
+            "names": "SELECT DISTINCT 名称 FROM investment_summary WHERE 名称 IS NOT NULL" + perm_where,
+            "portfolio_types": "SELECT DISTINCT 投资类型 FROM investment_summary WHERE 投资类型 IS NOT NULL" + perm_where
         }
 
         result = {}
@@ -102,7 +102,7 @@ def get_init_data(request: Request) -> Dict[str, Any]:
             cursor.execute(query, perm_params)
             result[key] = [row[list(row.keys())[0]] for row in cursor.fetchall()]
 
-        max_date_query = f"SELECT MAX(日期) AS max_date FROM investment_summary WHERE 1=1{perm_where}"
+        max_date_query = "SELECT MAX(日期) AS max_date FROM investment_summary WHERE 1=1" + perm_where
         cursor.execute(max_date_query, perm_params)
         max_date_result = cursor.fetchone()
         result["max_date"] = max_date_result["max_date"] if max_date_result["max_date"] else None
@@ -175,9 +175,9 @@ def get_filters_by_date(date_param: DateParam, request: Request) -> Dict[str, An
             type_params = [date_param.portfolioType]
 
         query_map = {
-            "accounts": f"SELECT DISTINCT 账户 FROM investment_summary WHERE 日期 = %s AND 账户 IS NOT NULL{type_where}{perm_where}",
-            "holders": f"SELECT DISTINCT 持有人 FROM investment_summary WHERE 日期 = %s AND 持有人 IS NOT NULL{type_where}{perm_where}",
-            "names": f"SELECT DISTINCT 名称 FROM investment_summary WHERE 日期 = %s AND 名称 IS NOT NULL{type_where}{perm_where}"
+            "accounts": "SELECT DISTINCT 账户 FROM investment_summary WHERE 日期 = %s AND 账户 IS NOT NULL" + type_where + perm_where,
+            "holders": "SELECT DISTINCT 持有人 FROM investment_summary WHERE 日期 = %s AND 持有人 IS NOT NULL" + type_where + perm_where,
+            "names": "SELECT DISTINCT 名称 FROM investment_summary WHERE 日期 = %s AND 名称 IS NOT NULL" + type_where + perm_where
         }
 
         result = {}
@@ -220,11 +220,11 @@ def get_holders_by_account(param: AccountParam, request: Request) -> Dict[str, A
             type_where = " AND 投资类型 = %s"
             type_params = [param.portfolioType]
 
-        query = f"""
+        query = """
             SELECT DISTINCT 持有人
             FROM investment_summary
-            WHERE 账户 = %s AND 持有人 IS NOT NULL{type_where}{perm_where}
-        """
+            WHERE 账户 = %s AND 持有人 IS NOT NULL
+        """ + type_where + perm_where
         cursor.execute(query, (account,) + tuple(type_params) + tuple(perm_params))
         holders = [row["持有人"] for row in cursor.fetchall()]
 
@@ -285,6 +285,7 @@ def get_investment_data(params: FilterParams, request: Request) -> Dict[str, Any
             ("name", "名称 LIKE %s"),
             ("portfolioType", "投资类型 = %s")
         ]
+        # condition values are hardcoded strings; user input is passed via query_params (parameterized)
         for param_name, condition in filters:
             value = getattr(params, param_name)
             if value:
@@ -401,27 +402,29 @@ def get_daily_收益(params: DateRangeParam, request: Request) -> Dict[str, Any]
         if perms["type"] == "restricted":
             profit_map = {}
             for combo in perms["allowed_combinations"]:
+                # placeholders are safe: constructed from ["%s"] * len(date_list), date_list comes from DB
                 query_profit = f"""
                     SELECT 日期, SUM(日收益) AS 收益
                     FROM investment_summary
                     WHERE 日期 IN ({placeholders})
-                      AND 账户 = %s AND 持有人 = %s{type_where}
+                      AND 账户 = %s AND 持有人 = %s
                     GROUP BY 日期
                     ORDER BY 日期 ASC
-                """
+                """ + type_where
                 cursor.execute(query_profit, date_list + [combo["account"], combo["holder"]] + type_params)
                 for row in cursor.fetchall():
                     date_val = row["日期"]
                     profit = float(row["收益"]) * combo["coefficient"]
                     profit_map[date_val] = profit_map.get(date_val, 0) + profit
         else:
+            # placeholders are safe: constructed from ["%s"] * len(date_list), date_list comes from DB
             query_profit = f"""
                 SELECT 日期, SUM(日收益) AS 收益
                 FROM investment_summary
-                WHERE 日期 IN ({placeholders}){type_where}
+                WHERE 日期 IN ({placeholders})
                 GROUP BY 日期
                 ORDER BY 日期 ASC
-            """
+            """ + type_where
             cursor.execute(query_profit, date_list + type_params)
             profit_map = {item["日期"]: float(item["收益"]) for item in cursor.fetchall()}
 

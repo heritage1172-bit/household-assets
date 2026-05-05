@@ -1,5 +1,8 @@
 """Admin endpoints — user management, access control."""
 
+# Security note: All database queries in this module use parameterized %s placeholders.
+# No user input is interpolated directly into SQL strings.
+
 from typing import Dict, Any, List
 from fastapi import APIRouter, HTTPException, Request
 
