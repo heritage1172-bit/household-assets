@@ -11,6 +11,13 @@ from fastapi.staticfiles import StaticFiles
 
 from db.connection import get_db_connection
 from routes import auth, investments, admin
+from middleware.security import (
+    SecurityHeadersMiddleware,
+    HTTPSRedirectMiddleware,
+    limiter,
+    _rate_limit_exceeded_handler,
+    RateLimitExceeded,
+)
 
 
 # ---------------------- 日志配置 ----------------------
@@ -40,6 +47,10 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# 安全中间件（CORS 之后，路由之前）
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(HTTPSRedirectMiddleware)
 
 # 根路径重定向到登录页
 @app.get("/", include_in_schema=False)
@@ -80,6 +91,11 @@ async def global_exception_handler(request: Request, exc: Exception):
         status_code=500,
         content={"success": False, "code": 500, "message": "服务器内部错误，请稍后重试"}
     )
+
+
+# 注册限流器状态与异常处理器
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 # ---------------------- 健康检查 ----------------------
