@@ -6,7 +6,7 @@ from typing import Optional, Dict, Any, List
 from fastapi.middleware.cors import CORSMiddleware
 import logging
 from fastapi.exceptions import RequestValidationError
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 import os
@@ -29,7 +29,7 @@ app = FastAPI(
 )
 
 # JWT配置（保留原逻辑，确保登录功能正常）
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "your-default-secret-key-keep-it-safe")  # 优先从环境变量获取
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 1 #令牌超时时间，用于设置登录用户超时时长
 
@@ -48,7 +48,7 @@ def get_db_connection() -> mysql.connector.connection.MySQLConnection:
     try:
         # 从环境变量读取数据库配置（缺失时抛错，避免空值连接）
         db_config = {
-            "host": os.environ.get("Web_DB_HOST", "localhost"),  # 主机默认localhost
+            "host": os.environ.get("Web_DB_HOST"),
             "user": os.environ.get("Web_DB_USER"),  # 用户名必须从环境变量获取
             "password": os.environ.get("Web_DB_PASS"),  # 密码必须从环境变量获取
             "database": os.environ.get("Web_DB_NAME"),  # 数据库名必须从环境变量获取
@@ -57,7 +57,7 @@ def get_db_connection() -> mysql.connector.connection.MySQLConnection:
         }
 
         # 验证关键配置是否缺失
-        required_fields = ["user", "password", "database"]
+        required_fields = ["host", "user", "password", "database"]
         missing_fields = [field for field in required_fields if not db_config[field]]
         if missing_fields:
             error_msg = f"数据库关键配置缺失：{', '.join(missing_fields)}，请检查环境变量"
@@ -288,11 +288,13 @@ def safe_float(value, default=0.0):
 
 def create_access_token(subject: str, expires_delta: Optional[timedelta] = None) -> str:
     """生成JWT访问令牌"""
+    if not SECRET_KEY:
+        raise HTTPException(status_code=500, detail="服务器配置错误：JWT密钥未设置")
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
-    
+        expire = datetime.now(timezone.utc) + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
+
     to_encode = {"exp": expire, "sub": str(subject)}
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt

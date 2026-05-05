@@ -6,6 +6,7 @@ from sqlalchemy import create_engine, text, MetaData
 from sqlalchemy.orm import sessionmaker
 import numpy as np
 import sys
+import os
 
 # 记录程序开始时间
 start_time = time.time()
@@ -18,9 +19,10 @@ pd.set_option('display.width', None)        # 可选：自适应宽度，防止�
 pd.set_option('display.max_colwidth', None)# 可选：显示单元格完整内容，不截断长文本
 # ==============================================
 
-# 从文本文件读取数据库连接信息
-with open('sqlserver.txt', 'r') as f:
-    db_config = f.read().strip()
+# 从环境变量读取数据库连接信息
+db_config = os.environ.get("BATCH_DB_URL")
+if not db_config:
+    raise ValueError("BATCH_DB_URL environment variable is required")
 
 engine = create_engine(db_config)
 metadata = MetaData()
