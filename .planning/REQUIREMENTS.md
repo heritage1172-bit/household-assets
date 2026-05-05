@@ -47,7 +47,7 @@
 - [ ] **SEC-02**: Add input sanitization on all user-provided parameters
 - [x] **SEC-03**: Add rate limiting on auth endpoints
 - [x] **SEC-04**: Add HTTPS redirect middleware (when not in dev mode)
-- [ ] **SEC-05**: Audit and fix SQL injection risks in raw query construction
+- [x] **SEC-05**: Audit and fix SQL injection risks in raw query construction
 
 ### Documentation (DOCS)
 
