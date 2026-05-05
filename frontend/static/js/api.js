@@ -37,11 +37,15 @@ async function fetchWithErrorHandling(url, options = {}) {
     const response = await fetch(fullUrl, options);
 
     if (!response.ok) {
+        if (response.status === 429) {
+            const retryAfter = response.headers.get('Retry-After') || '60';
+            throw new Error(`请求过于频繁，请 ${retryAfter} 秒后再试`);
+        }
         try {
             const errorData = await response.json();
             throw new Error(errorData.message || `HTTP错误: ${response.status}`);
         } catch (e) {
-            if (e.message.startsWith('HTTP错误')) throw e;
+            if (e.message.startsWith('HTTP错误') || e.message.startsWith('请求过于频繁')) throw e;
             throw new Error(`HTTP错误: ${response.status}`);
         }
     }

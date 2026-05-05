@@ -97,7 +97,7 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">密码</label>
-                        <input type="password" id="formPassword" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <input type="password" id="formPassword" minlength="8" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
                         <p class="text-xs text-gray-500 mt-1">编辑时留空表示不修改密码</p>
                     </div>
                     <div>
@@ -271,15 +271,32 @@
             const password = document.getElementById('formPassword').value;
             const role = document.getElementById('formRole').value;
 
+            if (!editUser && password.length < 8) {
+                errorEl.textContent = '密码长度至少为8位';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+
             const permissions = [];
+            let hasInvalidCoeff = false;
             document.querySelectorAll('#permissionRows > div').forEach(row => {
                 const account = row.querySelector('.perm-account').value.trim();
                 const holder = row.querySelector('.perm-holder').value.trim();
-                const coeff = parseFloat(row.querySelector('.perm-coeff').value) || 1.0;
+                const coeffVal = row.querySelector('.perm-coeff').value;
+                const coeff = parseFloat(coeffVal);
+                if (isNaN(coeff) || coeff < 0 || coeff > 1) {
+                    hasInvalidCoeff = true;
+                    return;
+                }
                 if (account && holder) {
                     permissions.push({ account, holder, coefficient: coeff });
                 }
             });
+            if (hasInvalidCoeff) {
+                errorEl.textContent = '系数必须在 0 到 1 之间';
+                errorEl.classList.remove('hidden');
+                return;
+            }
 
             const payload = { username, role };
             if (password) payload.password = password;

@@ -51,7 +51,7 @@
                 <div>
                     <label for="password" class="block text-sm font-medium text-gray-700">密码</label>
                     <div class="mt-1">
-                        <input id="password" name="password" type="password" required
+                        <input id="password" name="password" type="password" required minlength="8"
                                class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary focus:border-primary transition duration-150 ease-in-out">
                     </div>
                 </div>
@@ -89,6 +89,12 @@
 
                 if (!username || !password) {
                     loginError.querySelector('span').textContent = '请输入用户名和密码';
+                    loginError.classList.remove('hidden');
+                    return;
+                }
+
+                if (password.length < 8) {
+                    loginError.querySelector('span').textContent = '密码长度至少为8位';
                     loginError.classList.remove('hidden');
                     return;
                 }
