@@ -20,6 +20,7 @@ from auth.jwt import (
     require_admin,
 )
 from models.schemas import LoginModel, PasswordChangeModel
+from middleware.security import limiter
 
 import logging
 
@@ -27,6 +28,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+# 速率限制：每IP每分钟最多5次尝试 (D-02)
+@limiter.limit("5/minute")
 @router.post("/api/login", summary="用户登录", description="验证用户名密码，返回JWT令牌")
 def login(login_data: LoginModel, request: Request) -> Dict[str, Any]:
     """用户登录接口，验证账号密码后返回访问令牌"""
@@ -122,6 +125,8 @@ def register(user_data: LoginModel, request: Request):
             conn.close()
 
 
+# 速率限制：每IP每分钟最多5次尝试 (D-02)
+@limiter.limit("5/minute")
 @router.post("/api/change-password", summary="修改密码", description="验证旧密码后更新为新密码")
 async def change_password(password_data: PasswordChangeModel, request: Request) -> Dict[str, Any]:
     """修改密码接口，需要验证旧密码正确性"""
