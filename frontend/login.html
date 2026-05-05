@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 数据分析</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/shared.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#3b82f6',
+                        accent: '#06b6d4',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        dark: '#1f2937',
+                        light: '#f8fafc'
+                    },
+                    fontFamily: { inter: ['Inter', 'sans-serif'] },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.3s ease-out'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 font-inter min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+        <div class="bg-white rounded-2xl shadow-xl p-8 animate-fade-in">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
+                    <i class="fa fa-line-chart text-2xl text-primary"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800">数据分析</h2>
+            </div>
+            <form id="loginForm" class="space-y-6" method="POST" onsubmit="return false;">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-700">用户名</label>
+                    <div class="mt-1">
+                        <input id="username" name="username" type="text" required
+                               class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary focus:border-primary transition duration-150 ease-in-out">
+                    </div>
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">密码</label>
+                    <div class="mt-1">
+                        <input id="password" name="password" type="password" required
+                               class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary focus:border-primary transition duration-150 ease-in-out">
+                    </div>
+                </div>
+                <div id="loginError" class="hidden bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">
+                    <i class="fa fa-exclamation-circle mr-1"></i>
+                    <span>用户名或密码错误，请重试</span>
+                </div>
+                <button type="button" id="loginBtn" class="w-full bg-primary text-white py-3 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium hover-lift">
+                    登录
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script>
+        (async function() {
+            // 如果已登录，跳转到 dashboard
+            if (isLoggedIn()) {
+                window.location.href = '/dashboard.html';
+                return;
+            }
+
+            await detectApiBaseUrl();
+
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const loginError = document.getElementById('loginError');
+            const loginBtn = document.getElementById('loginBtn');
+
+            loginBtn.addEventListener('click', async function() {
+                const username = String(usernameInput.value.trim()).replace(/[^\x20-\x7E]/g, '');
+                const password = String(passwordInput.value.trim()).replace(/[^\x20-\x7E]/g, '');
+
+                if (!username || !password) {
+                    loginError.querySelector('span').textContent = '请输入用户名和密码';
+                    loginError.classList.remove('hidden');
+                    return;
+                }
+
+                loginBtn.disabled = true;
+                loginBtn.textContent = '登录中...';
+                loginError.classList.add('hidden');
+
+                try {
+                    const response = await login(username, password);
+                    const data = await parseResponse(response);
+
+                    if (data.success || data.code === 200) {
+                        const tokenData = data.data || {};
+                        const expiresIn = tokenData.expires_in || 3600;
+                        const role = tokenData.role || 'user';
+                        saveAuth(tokenData.token, expiresIn, username, role);
+                        window.location.href = '/dashboard.html';
+                    } else {
+                        throw new Error(data.message || '登录失败');
+                    }
+                } catch (error) {
+                    console.error('登录失败:', error);
+                    loginError.querySelector('span').textContent = error.message || '用户名或密码错误，请重试';
+                    loginError.classList.remove('hidden');
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = '登录';
+                }
+            });
+
+            // 回车键提交
+            passwordInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') loginBtn.click();
+            });
+        })();
+    </script>
+</body>
+</html>
