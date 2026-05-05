@@ -81,7 +81,7 @@
 
 Plans:
 - [x] 04-01-PLAN.md — Security headers, HTTPS redirect, and rate limiting infrastructure
-- [ ] 04-02-PLAN.md — Rate limiting on auth endpoints and input validation (backend + frontend)
+- [x] 04-02-PLAN.md — Rate limiting on auth endpoints and input validation (backend + frontend)
 - [x] 04-03-PLAN.md — SQL injection audit and query construction refactoring
 
 **UI hint:** no

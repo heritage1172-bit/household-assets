@@ -18,7 +18,7 @@
 - [ ] **API-05**: Organize routes by domain: `routes/auth.py`, `routes/investments.py`, `routes/admin.py`
 - [ ] **API-06**: Remove hardcoded JWT secret fallback — require env var
 - [x] **API-07**: Add security headers middleware (CORS, CSP, HSTS, X-Frame-Options)
-- [ ] **API-08**: Add request validation and error handling middleware
+- [x] **API-08**: Add request validation and error handling middleware
 
 ### Frontend Multi-Page (UI)
 
@@ -44,7 +44,7 @@
 ### Security (SEC)
 
 - [ ] **SEC-01**: Remove all hardcoded secrets and defaults from source code
-- [ ] **SEC-02**: Add input sanitization on all user-provided parameters
+- [x] **SEC-02**: Add input sanitization on all user-provided parameters
 - [x] **SEC-03**: Add rate limiting on auth endpoints
 - [x] **SEC-04**: Add HTTPS redirect middleware (when not in dev mode)
 - [x] **SEC-05**: Audit and fix SQL injection risks in raw query construction
