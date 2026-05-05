@@ -1,0 +1,443 @@
+"""Investment data endpoints — queries, filters, statistics, charts."""
+
+from typing import Dict, Any, Optional
+from fastapi import APIRouter, HTTPException, Request
+
+from db.connection import get_db_connection
+from auth.jwt import (
+    get_current_username,
+    get_user_permissions,
+    build_permission_where,
+    get_effective_combinations,
+    apply_coefficient_to_record,
+)
+from models.schemas import DateParam, FilterParams, AccountParam, DateRangeParam
+
+import logging
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+def safe_float(value, default=0.0):
+    """安全转换值为浮点数，失败时返回默认值"""
+    try:
+        return float(value or default)
+    except (ValueError, TypeError):
+        return default
+
+
+def validate_date_format(date_str: str) -> bool:
+    """验证日期格式是否为 YYYY-MM-DD"""
+    from datetime import datetime
+    try:
+        datetime.strptime(date_str, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
+def calc_total_income_for_combination(cursor, date: str, account: str, holder: str) -> float:
+    """计算单个账户-持有人组合截至指定日期的综合累计收益"""
+    cursor.execute(
+        "SELECT SUM(日收益) AS total_income FROM investment_summary WHERE 日期 <= %s AND 币种 = '人民币' AND 账户 = %s AND 持有人 = %s",
+        (date, account, holder)
+    )
+    part1 = safe_float(cursor.fetchone()["total_income"])
+
+    cursor.execute(
+        """SELECT SUM(t.累计收益) as total_income
+           FROM investment_summary AS t
+           INNER JOIN (
+               SELECT 账户, 持有人, 代码, 清仓次数, MAX(日期) as max_date
+               FROM investment_summary
+               WHERE 日期 <= %s AND 币种 != '人民币' AND 清仓次数 > 0 AND 账户 = %s AND 持有人 = %s
+               GROUP BY 账户, 持有人, 代码, 清仓次数
+           ) AS latest_dates
+             ON t.账户 = latest_dates.账户 AND t.持有人 = latest_dates.持有人
+                AND t.代码 = latest_dates.代码 AND t.清仓次数 = latest_dates.清仓次数
+                AND t.日期 = latest_dates.max_date""",
+        (date, account, holder)
+    )
+    part2 = safe_float(cursor.fetchone()["total_income"])
+
+    cursor.execute(
+        """SELECT SUM(t.累计收益) AS total_income
+           FROM investment_summary AS t
+           INNER JOIN (
+               SELECT 账户, 持有人, 代码, MAX(日期) as max_date
+               FROM investment_summary
+               WHERE 日期 <= %s AND 币种 != '人民币' AND 清仓次数 = 0 AND 账户 = %s AND 持有人 = %s
+               GROUP BY 账户, 持有人, 代码
+           ) AS latest_dates
+             ON t.账户 = latest_dates.账户 AND t.持有人 = latest_dates.持有人
+                AND t.代码 = latest_dates.代码 AND t.日期 = latest_dates.max_date""",
+        (date, account, holder)
+    )
+    part3 = safe_float(cursor.fetchone()["total_income"])
+
+    return part1 + part2 + part3
+
+
+@router.get("/api/init", summary="初始化数据", description="获取下拉框初始化数据（账户、持有人及最大日期）")
+def get_init_data(request: Request) -> Dict[str, Any]:
+    """获取系统初始化数据，包括最大日期用于前端默认值"""
+    conn = None
+    try:
+        username = get_current_username(request)
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        perm_where, perm_params = build_permission_where(username)
+
+        query_map = {
+            "accounts": f"SELECT DISTINCT 账户 FROM investment_summary WHERE 账户 IS NOT NULL{perm_where}",
+            "holders": f"SELECT DISTINCT 持有人 FROM investment_summary WHERE 持有人 IS NOT NULL{perm_where}",
+            "names": f"SELECT DISTINCT 名称 FROM investment_summary WHERE 名称 IS NOT NULL{perm_where}",
+            "portfolio_types": f"SELECT DISTINCT 投资类型 FROM investment_summary WHERE 投资类型 IS NOT NULL{perm_where}"
+        }
+
+        result = {}
+        for key, query in query_map.items():
+            cursor.execute(query, perm_params)
+            result[key] = [row[list(row.keys())[0]] for row in cursor.fetchall()]
+
+        max_date_query = f"SELECT MAX(日期) AS max_date FROM investment_summary WHERE 1=1{perm_where}"
+        cursor.execute(max_date_query, perm_params)
+        max_date_result = cursor.fetchone()
+        result["max_date"] = max_date_result["max_date"] if max_date_result["max_date"] else None
+
+        perms = get_user_permissions(username)
+        result["user_role"] = perms["type"]
+        result["user_permissions"] = perms.get("allowed_combinations", [])
+
+        logger.info(f"初始化数据获取成功：用户{username}，最大日期{result['max_date']}")
+        return {
+            "success": True,
+            "code": 200,
+            "message": "初始化数据获取成功",
+            "data": result
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+@router.get("/api/available-dates", summary="获取所有可用日期",
+            description="返回数据库中存在的所有日期，用于前端日期选择器")
+def get_available_dates() -> Dict[str, Any]:
+    """获取数据库中所有存在的日期"""
+    conn = None
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        query = "SELECT DISTINCT 日期 FROM investment_summary WHERE 日期 IS NOT NULL ORDER BY 日期 DESC"
+        cursor.execute(query)
+        dates = [row["日期"] for row in cursor.fetchall()]
+
+        logger.info(f"获取到可用日期 {len(dates)} 个")
+        return {
+            "success": True,
+            "code": 200,
+            "message": "可用日期获取成功",
+            "data": dates
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+@router.post("/api/filters-by-date", summary="按日期获取筛选条件",
+             description="根据指定日期，返回该日期下的可用筛选选项")
+def get_filters_by_date(date_param: DateParam, request: Request) -> Dict[str, Any]:
+    """根据日期筛选可用的账户、持有人等选项"""
+    if not validate_date_format(date_param.date):
+        raise HTTPException(status_code=400, detail=f"日期格式错误：{date_param.date}")
+
+    conn = None
+    try:
+        username = get_current_username(request)
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        target_date = date_param.date
+
+        perm_where, perm_params = build_permission_where(username)
+
+        type_where = ""
+        type_params = []
+        if date_param.portfolioType:
+            type_where = " AND 投资类型 = %s"
+            type_params = [date_param.portfolioType]
+
+        query_map = {
+            "accounts": f"SELECT DISTINCT 账户 FROM investment_summary WHERE 日期 = %s AND 账户 IS NOT NULL{type_where}{perm_where}",
+            "holders": f"SELECT DISTINCT 持有人 FROM investment_summary WHERE 日期 = %s AND 持有人 IS NOT NULL{type_where}{perm_where}",
+            "names": f"SELECT DISTINCT 名称 FROM investment_summary WHERE 日期 = %s AND 名称 IS NOT NULL{type_where}{perm_where}"
+        }
+
+        result = {}
+        for key, query in query_map.items():
+            cursor.execute(query, (target_date,) + tuple(type_params) + tuple(perm_params))
+            result[key] = [row[list(row.keys())[0]] for row in cursor.fetchall()]
+
+        return {
+            "success": True,
+            "code": 200,
+            "message": f"成功获取{target_date}的筛选条件",
+            "data": result
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+@router.post("/api/holders-by-account", summary="按账户获取持有人",
+             description="根据指定账户，返回该账户下的可用持有人选项")
+def get_holders_by_account(param: AccountParam, request: Request) -> Dict[str, Any]:
+    """根据账户筛选可用的持有人选项"""
+    account = param.account
+    if not account:
+        raise HTTPException(status_code=400, detail="账户不能为空")
+
+    conn = None
+    try:
+        username = get_current_username(request)
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        perm_where, perm_params = build_permission_where(username)
+
+        type_where = ""
+        type_params = []
+        if param.portfolioType:
+            type_where = " AND 投资类型 = %s"
+            type_params = [param.portfolioType]
+
+        query = f"""
+            SELECT DISTINCT 持有人
+            FROM investment_summary
+            WHERE 账户 = %s AND 持有人 IS NOT NULL{type_where}{perm_where}
+        """
+        cursor.execute(query, (account,) + tuple(type_params) + tuple(perm_params))
+        holders = [row["持有人"] for row in cursor.fetchall()]
+
+        return {
+            "success": True,
+            "code": 200,
+            "data": {"holders": holders}
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+@router.post("/api/data", summary="投资明细查询",
+             description="根据指定日期及其他条件筛选投资明细数据，并返回统计信息")
+def get_investment_data(params: FilterParams, request: Request) -> Dict[str, Any]:
+    """多条件查询投资明细"""
+
+    def sum_field(data_list, field):
+        return sum(safe_float(item.get(field)) for item in data_list)
+
+    conn = None
+    try:
+        if params.date and not validate_date_format(params.date):
+            raise HTTPException(status_code=400, detail=f"日期格式错误：{params.date}")
+
+        username = get_current_username(request)
+        perms = get_user_permissions(username)
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        perm_where, perm_params = build_permission_where(username)
+
+        query = "SELECT * FROM investment_summary WHERE 1=1"
+        query_params = []
+
+        if not params.date:
+            return {
+                "success": True,
+                "code": 200,
+                "message": "请选择查询日期",
+                "data": [],
+                "statistics": {
+                    "total_records": 0, "total_amount": 0, "total_return": 0,
+                    "daily_profit_sum": 0, "daily_return_rate": 0.0, "total_income": 0
+                }
+            }
+
+        query += " AND 日期 = %s"
+        query_params.append(params.date)
+
+        filters = [
+            ("account", "账户 = %s"),
+            ("holder", "持有人 = %s"),
+            ("name", "名称 LIKE %s"),
+            ("portfolioType", "投资类型 = %s")
+        ]
+        for param_name, condition in filters:
+            value = getattr(params, param_name)
+            if value:
+                query += f" AND {condition}"
+                query_params.append(f"%{value}%" if param_name == "name" else value)
+
+        if perm_where:
+            query += perm_where
+            query_params.extend(perm_params)
+
+        cursor.execute(query, query_params)
+        data = cursor.fetchall()
+
+        data = [
+            {**item, "年化收益率": item.get("年化收益率") or 0}
+            for item in data
+        ]
+
+        if perms["type"] == "restricted":
+            data = [apply_coefficient_to_record(item, username) for item in data]
+
+        total_records = len(data)
+        total_amount = sum_field(data, "计算金额")
+        total_return = sum_field(data, "累计收益")
+        daily_profit_sum = sum_field(data, "日收益")
+
+        if perms["type"] == "restricted":
+            effective_combos = get_effective_combinations(username, params.account, params.holder)
+            total_income = 0.0
+            for combo in effective_combos:
+                if params.portfolioType:
+                    cursor.execute(
+                        "SELECT DISTINCT 投资类型 FROM investment_summary WHERE 账户 = %s AND 持有人 = %s LIMIT 1",
+                        (combo["account"], combo["holder"])
+                    )
+                    row = cursor.fetchone()
+                    if not row or row["投资类型"] != params.portfolioType:
+                        continue
+                combo_income = calc_total_income_for_combination(
+                    cursor, params.date, combo["account"], combo["holder"]
+                )
+                total_income += combo_income * combo["coefficient"]
+        else:
+            total_income = calc_total_income_for_combination(
+                cursor, params.date, params.account or "", params.holder or ""
+            )
+
+        daily_return_rate = 0.0
+        if total_amount and (total_amount - daily_profit_sum) != 0:
+            daily_return_rate = (daily_profit_sum / (total_amount - daily_profit_sum)) * 100
+
+        return {
+            "success": True,
+            "code": 200,
+            "message": f"查询成功，共{total_records}条记录",
+            "data": data,
+            "statistics": {
+                "total_records": total_records,
+                "total_amount": round(total_amount, 0),
+                "total_return": round(total_return, 0),
+                "daily_profit_sum": round(daily_profit_sum, 0),
+                "daily_return_rate": round(daily_return_rate, 2),
+                "total_income": round(total_income, 0)
+            }
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+@router.post("/api/daily-收益", summary="日收益统计",
+             description="获取符合条件的最近20条交易日的每日收益总和（用于柱状图展示）")
+def get_daily_收益(params: DateRangeParam, request: Request) -> Dict[str, Any]:
+    """获取最近20个有效交易日的每日收益总和"""
+    conn = None
+    try:
+        username = get_current_username(request)
+        perms = get_user_permissions(username)
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        query_dates = """
+            SELECT 日期
+            FROM (
+                SELECT 日期, COUNT(DISTINCT 市场) AS market_count
+                FROM trade_date
+                WHERE 市场 IN ('A股', '港股', '美股')
+                GROUP BY 日期
+                HAVING market_count = 3
+            ) AS valid_dates
+            ORDER BY 日期 DESC
+            LIMIT 20
+        """
+        cursor.execute(query_dates)
+        valid_dates = cursor.fetchall()
+
+        if not valid_dates:
+            raise HTTPException(status_code=404, detail="未找到符合条件的交易日数据")
+
+        date_list = [item["日期"] for item in valid_dates]
+        date_list.sort()
+
+        placeholders = ", ".join(["%s"] * len(date_list))
+
+        type_where = ""
+        type_params = []
+        if params.portfolioType:
+            type_where = " AND 投资类型 = %s"
+            type_params = [params.portfolioType]
+
+        if perms["type"] == "restricted":
+            profit_map = {}
+            for combo in perms["allowed_combinations"]:
+                query_profit = f"""
+                    SELECT 日期, SUM(日收益) AS 收益
+                    FROM investment_summary
+                    WHERE 日期 IN ({placeholders})
+                      AND 账户 = %s AND 持有人 = %s{type_where}
+                    GROUP BY 日期
+                    ORDER BY 日期 ASC
+                """
+                cursor.execute(query_profit, date_list + [combo["account"], combo["holder"]] + type_params)
+                for row in cursor.fetchall():
+                    date_val = row["日期"]
+                    profit = float(row["收益"]) * combo["coefficient"]
+                    profit_map[date_val] = profit_map.get(date_val, 0) + profit
+        else:
+            query_profit = f"""
+                SELECT 日期, SUM(日收益) AS 收益
+                FROM investment_summary
+                WHERE 日期 IN ({placeholders}){type_where}
+                GROUP BY 日期
+                ORDER BY 日期 ASC
+            """
+            cursor.execute(query_profit, date_list + type_params)
+            profit_map = {item["日期"]: float(item["收益"]) for item in cursor.fetchall()}
+
+        result = [
+            {"date": date, "收益": round(profit_map.get(date, 0))}
+            for date in date_list
+        ]
+
+        return {
+            "success": True,
+            "code": 200,
+            "message": "日收益数据获取成功",
+            "data": result
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
