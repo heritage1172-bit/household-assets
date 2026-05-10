@@ -51,9 +51,9 @@
 
 ### Documentation (DOCS)
 
-- [ ] **DOCS-01**: Add `README.md` with setup, run, and deployment instructions
-- [ ] **DOCS-02**: Add `DEPLOYMENT.md` with environment variable reference
-- [ ] **DOCS-03**: Document API endpoints with request/response examples
+- [x] **DOCS-01**: Add `README.md` with setup, run, and deployment instructions
+- [x] **DOCS-02**: Add `DEPLOYMENT.md` with environment variable reference
+- [x] **DOCS-03**: Document API endpoints with request/response examples
 
 ## v2 Requirements (Deferred)
 

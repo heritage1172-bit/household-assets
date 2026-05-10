@@ -103,13 +103,13 @@ Plans:
 6. `README.md` enables a new developer to set up and run the project in under 10 minutes
 7. `DEPLOYMENT.md` documents all environment variables and deployment steps
 
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans complete
 
 Plans:
 - [x] 05-01-PLAN.md — Test infrastructure setup (pytest.ini, conftest.py, fixtures)
 - [x] 05-02-PLAN.md — Auth and investment endpoint tests (login, JWT, data query, stats)
 - [x] 05-03-PLAN.md — Admin and middleware tests (CRUD, access control, headers, rate limiting, health)
-- [ ] 05-04-PLAN.md — Documentation (README, DEPLOYMENT.md, API endpoint docs)
+- [x] 05-04-PLAN.md — Documentation (README, DEPLOYMENT.md, API endpoint docs, GitHub Actions CI)
 
 **UI hint:** no
 
