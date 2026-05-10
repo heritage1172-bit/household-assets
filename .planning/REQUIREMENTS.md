@@ -38,7 +38,7 @@
 - [ ] **TEST-02**: Create `tests/test_auth.py` — login, register, JWT validation
 - [ ] **TEST-03**: Create `tests/test_investments.py` — investment query endpoints
 - [ ] **TEST-04**: Create `tests/test_admin.py` — admin-only endpoint access control
-- [ ] **TEST-05**: Add test database setup/teardown with SQLite or test MySQL instance
+- [x] **TEST-05**: Add test database setup/teardown with SQLite or test MySQL instance
 - [ ] **TEST-06**: Add GitHub Actions or pre-commit hook for running tests
 
 ### Security (SEC)
