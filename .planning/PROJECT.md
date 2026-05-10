@@ -12,6 +12,8 @@ An investment/asset management dashboard for tracking household financial holdin
 - **Database:** MySQL with tables: `investment_summary`, `investment_records`, `net_value`, `trade_date`, `access_users`
 - **Batch Processing:** Python script for backfilling derived financial fields (XIRR, returns)
 - **Auth:** Role-based (`admin` / `user`) with hardcoded permission logic
+- **Tests:** 37 pytest tests covering auth, investments, admin, middleware, health, and schema validation
+- **Documentation:** README.md, DEPLOYMENT.md, API.md, and GitHub Actions CI workflow
 - **Deployment:** Direct `python main.py` via Uvicorn, no build step
 
 ### Pain Points
@@ -19,9 +21,9 @@ An investment/asset management dashboard for tracking household financial holdin
 2. **Admin and user features coexist** in one DOM, conditional rendering is fragile
 3. **No meaningful URLs** — everything is `/`, refresh loses state
 4. **Single-file maintenance burden** — 1600 lines of mixed HTML/CSS/JS
-5. **No tests** — no automated verification of API or frontend behavior
-6. **No dependency management** — packages manually installed, no `requirements.txt`
-7. **Hardcoded secrets** — JWT secret fallback, DB credentials in env vars with defaults
+5. **Tests** — 37 pytest tests covering auth, investments, admin, middleware, health (Phase 5)
+6. **Dependency management** — `requirements.txt` with pinned versions (Phase 1)
+7. **Secrets** — JWT secret and DB credentials env-only, no hardcoded fallbacks (Phase 1/4)
 
 ## Goals
 
@@ -46,7 +48,7 @@ An investment/asset management dashboard for tracking household financial holdin
 | Multi-page static site (not SPA framework) | Minimizes rewrite scope, leverages existing vanilla JS skills | ✅ Phase 3 |
 | Page-per-role separation | Admin features isolated, reduces accidental privilege escalation | ✅ Phase 3 |
 | Keep FastAPI backend | Existing API works, modularized in place | ✅ Phase 2 |
-| Add pytest for API tests | Python ecosystem standard, integrates with FastAPI TestClient | — Pending |
+| Add pytest for API tests | Python ecosystem standard, integrates with FastAPI TestClient | ✅ Phase 5 |
 
 ## Requirements
 
@@ -54,16 +56,17 @@ An investment/asset management dashboard for tracking household financial holdin
 
 - ✅ Split `index.html` into dedicated pages: login, dashboard, admin, reports (Phase 3)
 - ✅ Modularize JavaScript — separate auth, api, charts, tables, filters into reusable modules (Phase 3 — auth.js and api.js complete; charts/tables/filters extracted as stubs)
+- ✅ Create `requirements.txt` with all dependencies and versions (Phase 1)
+- ✅ Add pytest-based API tests covering critical endpoints (Phase 5 — 37 tests)
+- ✅ Remove hardcoded JWT secret fallback (Phase 1/4)
+- ✅ Add security headers middleware (CSP, HSTS, X-Frame-Options, etc.) (Phase 4)
+- ✅ Add input validation and sanitization on all endpoints (Phase 4 — Pydantic Field validators)
+- ✅ Document deployment steps and environment setup (Phase 5 — README.md, DEPLOYMENT.md, API.md)
 
 ### Active
 
-- [ ] Create `requirements.txt` with all dependencies and versions
-- [ ] Add pytest-based API tests covering critical endpoints
 - [ ] Add frontend smoke tests (login flow, page navigation)
-- [ ] Remove hardcoded JWT secret fallback
-- [ ] Add security headers middleware (CORS, CSP, HSTS)
-- [ ] Add input validation and sanitization on all endpoints
-- [ ] Document deployment steps and environment setup
+- [ ] Address code review warnings (WR-01 through WR-05 in 05-REVIEW.md)
 
 ### Out of Scope
 
@@ -92,4 +95,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-05 after Phase 3 completion*
+*Last updated: 2026-05-10 after Phase 5 completion*
