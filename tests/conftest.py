@@ -57,6 +57,7 @@ def mock_db():
         "routes.auth.get_db_connection",
         "routes.investments.get_db_connection",
         "routes.admin.get_db_connection",
+        "main.get_db_connection",
     ]
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
