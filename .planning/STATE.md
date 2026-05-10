@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: Executing Phase 05
-last_updated: "2026-05-10T13:55:57.934Z"
+last_updated: "2026-05-10T14:02:16.249Z"
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 9
-  completed_plans: 5
-  percent: 56
+  completed_plans: 6
+  percent: 67
 ---
 
 # Project State
@@ -51,6 +51,10 @@ progress:
     - pytest.ini with env vars and pythonpath
     - tests/conftest.py with client, tokens, mock_db, autouse fixtures
     - pytest -q runs successfully (1 passing test)
+  - Plan 05-02: Auth and Investment API Tests — Completed 2026-05-10
+    - tests/test_auth.py: 11 tests (login, JWT, me, register, change-password)
+    - tests/test_investments.py: 7 tests (init, data query, daily-收益, validation)
+    - pytest tests/test_auth.py tests/test_investments.py -q exits 0 (18 passing)
 
 ## Blockers
 
@@ -58,9 +62,8 @@ None
 
 ## Next Actions
 
-1. Execute Plan 05-02 — Auth endpoint tests (login, register, change-password, JWT expiry)
-2. Execute Plan 05-03 — Investment API tests (query, filter, stats endpoints)
-3. Execute Plan 05-04 — Admin access control tests
+1. Execute Plan 05-03 — Additional endpoint tests (filters-by-date, holders-by-account, available-dates)
+2. Execute Plan 05-04 — Admin access control tests (user CRUD, permission enforcement)
 
 ## Phase 3 Context Summary
 
@@ -80,6 +83,7 @@ None
 | 2026-05-05 | Skip research (domain known) | Brownfield optimization, requirements are clear |
 | 2026-05-10 | Installed pytest-env for env var injection | pytest.ini env= section requires pytest-env plugin; without it JWT_SECRET_KEY would not be set |
 | 2026-05-10 | Added dummy test to prevent CI failure | pytest exits code 5 when zero tests collected; dummy test ensures exit code 0 |
+| 2026-05-10 | Adapted test_stats_endpoint to use /api/daily-收益 | /api/stats does not exist in codebase; daily-收益 is the existing stats aggregation endpoint |
 
 ---
 

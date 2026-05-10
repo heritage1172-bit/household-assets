@@ -107,7 +107,7 @@ Plans:
 
 Plans:
 - [x] 05-01-PLAN.md — Test infrastructure setup (pytest.ini, conftest.py, fixtures)
-- [ ] 05-02-PLAN.md — Auth endpoint tests (login, register, change-password, JWT)
+- [x] 05-02-PLAN.md — Auth endpoint tests (login, register, change-password, JWT)
 - [ ] 05-03-PLAN.md — Investment API tests (query, filter, stats, charts)
 - [ ] 05-04-PLAN.md — Admin access control and user management tests
 
