@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: Executing Phase 05
-last_updated: "2026-05-10T14:02:16.249Z"
+last_updated: "2026-05-10T22:22:00Z"
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 9
-  completed_plans: 6
-  percent: 67
+  completed_plans: 8
+  percent: 78
 ---
 
 # Project State
@@ -55,6 +55,12 @@ progress:
     - tests/test_auth.py: 11 tests (login, JWT, me, register, change-password)
     - tests/test_investments.py: 7 tests (init, data query, daily-收益, validation)
     - pytest tests/test_auth.py tests/test_investments.py -q exits 0 (18 passing)
+  - Plan 05-03: Admin and Middleware Tests — Completed 2026-05-10
+    - tests/test_admin.py: 12 tests (list, create, update, delete, access control)
+    - tests/test_middleware.py: 4 tests (security headers, CSP, rate limiting)
+    - tests/test_health.py: 2 tests (OK, DB error graceful degradation)
+    - pytest tests/test_admin.py tests/test_middleware.py tests/test_health.py -q exits 0 (18 passing)
+    - Total suite: 37 tests passing
 
 ## Blockers
 
@@ -62,8 +68,7 @@ None
 
 ## Next Actions
 
-1. Execute Plan 05-03 — Additional endpoint tests (filters-by-date, holders-by-account, available-dates)
-2. Execute Plan 05-04 — Admin access control tests (user CRUD, permission enforcement)
+1. Execute Plan 05-04 — Documentation and remaining test coverage (README, DEPLOYMENT.md, API docs)
 
 ## Phase 3 Context Summary
 
@@ -84,6 +89,8 @@ None
 | 2026-05-10 | Installed pytest-env for env var injection | pytest.ini env= section requires pytest-env plugin; without it JWT_SECRET_KEY would not be set |
 | 2026-05-10 | Added dummy test to prevent CI failure | pytest exits code 5 when zero tests collected; dummy test ensures exit code 0 |
 | 2026-05-10 | Adapted test_stats_endpoint to use /api/daily-收益 | /api/stats does not exist in codebase; daily-收益 is the existing stats aggregation endpoint |
+| 2026-05-10 | Added main.get_db_connection to mock_db patches | Health endpoint in main.py calls get_db_connection directly, bypassing route modules |
+| 2026-05-10 | Re-enabled original limiter instance for rate limit test | slowapi limit() decorator requires request argument; re-using module-level limiter avoids crash |
 
 ---
 
