@@ -1,4 +1,3 @@
-<!-- GSD:project-start source:PROJECT.md -->
 ## Project
 
 **Project: Household Assets — Multi-Page Optimization**
@@ -11,9 +10,7 @@ An investment/asset management dashboard for tracking household financial holdin
 - **No database migration** — use existing MySQL schema
 - **Keep CDN dependencies** — don't add build tools or bundlers
 - **Backward compatible** — existing API endpoints continue working
-<!-- GSD:project-end -->
 
-<!-- GSD:stack-start source:codebase/STACK.md -->
 ## Technology Stack
 
 ## Languages
@@ -75,9 +72,7 @@ An investment/asset management dashboard for tracking household financial holdin
 - ASGI-compatible server (Uvicorn)
 - MySQL database (external IP referenced: 59.110.169.47:3306)
 - Static file server for `index.html` (can be served directly)
-<!-- GSD:stack-end -->
 
-<!-- GSD:conventions-start source:CONVENTIONS.md -->
 ## Conventions
 
 ## Naming Patterns
@@ -147,9 +142,7 @@ An investment/asset management dashboard for tracking household financial holdin
 - Backend configuration is entirely environment-variable driven:
 - Fallback defaults are provided for some vars (e.g., `localhost`, `8000`)
 - Missing required DB fields raise `ValueError` early
-<!-- GSD:conventions-end -->
 
-<!-- GSD:architecture-start source:ARCHITECTURE.md -->
 ## Architecture
 
 ## Pattern Overview
@@ -211,32 +204,3 @@ An investment/asset management dashboard for tracking household financial holdin
 - Batch script wraps DB connections in `try/except` and logs timestamped errors to stdout
 - Frontend catches `fetch` errors and displays them in `#errorState` or alert modals
 ## Cross-Cutting Concerns
-<!-- GSD:architecture-end -->
-
-<!-- GSD:skills-start source:skills/ -->
-## Project Skills
-
-No project skills found. Add skills to any of: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`, or `.github/skills/` with a `SKILL.md` index file.
-<!-- GSD:skills-end -->
-
-<!-- GSD:workflow-start source:GSD defaults -->
-## GSD Workflow Enforcement
-
-Before using Edit, Write, or other file-changing tools, start work through a GSD command so planning artifacts and execution context stay in sync.
-
-Use these entry points:
-- `/gsd-quick` for small fixes, doc updates, and ad-hoc tasks
-- `/gsd-debug` for investigation and bug fixing
-- `/gsd-execute-phase` for planned phase work
-
-Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
-<!-- GSD:workflow-end -->
-
-
-
-<!-- GSD:profile-start -->
-## Developer Profile
-
-> Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
-> This section is managed by `generate-claude-profile` -- do not edit manually.
-<!-- GSD:profile-end -->
