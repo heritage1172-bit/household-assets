@@ -8,6 +8,7 @@ from fastapi import HTTPException, Request
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
+from db.connection import get_db_connection
 
 # JWT 配置
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
@@ -16,23 +17,6 @@ ACCESS_TOKEN_EXPIRE_HOURS = 1
 
 # 密码哈希上下文
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-
-# ---------------------- 权限配置 ----------------------
-USER_PERMISSIONS = {
-    "damo": {
-        "type": "all",
-        "description": "管理员，查看所有数据"
-    },
-    "huxf": {
-        "type": "restricted",
-        "allowed_combinations": [
-            {"account": "富途证券", "holder": "胡向方", "coefficient": 1.0},
-            {"account": "华宝证券", "holder": "张虹", "coefficient": 0.25}
-        ],
-        "description": "受限用户，只能查看指定组合"
-    }
-}
 
 
 # ---------------------- JWT 工具 ----------------------
@@ -68,36 +52,46 @@ def get_current_username(request: Request) -> str:
 def require_admin(request: Request) -> str:
     """验证当前用户是否为管理员，返回用户名"""
     username = get_current_username(request)
-    perms = get_user_permissions(username)
-    if perms.get("type") != "all":
+    role = get_user_role_from_db(username)
+    if role != "admin":
         raise HTTPException(status_code=403, detail="无权访问：需要管理员权限")
     return username
 
 
 # ---------------------- 权限工具 ----------------------
+def get_user_role_from_db(username: str) -> str:
+    """从数据库获取用户角色"""
+    conn = None
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        query = "SELECT 角色 FROM users WHERE 用户 = %s LIMIT 1"
+        cursor.execute(query, (username,))
+        row = cursor.fetchone()
+        if row:
+            return row["角色"]
+        return "member"
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
 def get_user_permissions(username: str) -> dict:
-    """获取用户权限配置"""
-    return USER_PERMISSIONS.get(username, {"type": "none"})
+    """获取用户权限配置（简化版，仅返回角色类型）"""
+    role = get_user_role_from_db(username)
+    return {
+        "type": "all" if role == "admin" else "restricted",
+        "role": role,
+    }
 
 
 def build_permission_where(username: str, table_alias: str = "") -> tuple:
-    """构建权限相关的 WHERE 条件片段和参数，返回 (sql_fragment, params)"""
-    prefix = f"{table_alias}." if table_alias else ""
-    perms = get_user_permissions(username)
+    """构建权限相关的 WHERE 条件片段和参数，返回 (sql_fragment, params)
 
-    if perms["type"] == "all":
-        return "", []
-
-    if perms["type"] == "restricted":
-        conditions = []
-        params = []
-        for combo in perms["allowed_combinations"]:
-            conditions.append(f"({prefix}账户 = %s AND {prefix}持有人 = %s)")
-            params.extend([combo["account"], combo["holder"]])
-        return f" AND ({' OR '.join(conditions)})", params
-
-    # 无权限用户，返回永假条件
-    return " AND 1=0", []
+    当前实现：非管理员也可以看到所有数据（不再按账户/持有人过滤）
+    """
+    return "", []
 
 
 def get_effective_combinations(
@@ -105,46 +99,18 @@ def get_effective_combinations(
     frontend_account: Optional[str] = None,
     frontend_holder: Optional[str] = None
 ) -> list:
-    """获取当前请求下实际有效的组合列表（考虑前端筛选条件叠加）"""
-    perms = get_user_permissions(username)
-    if perms["type"] == "all":
-        return []
+    """获取当前请求下实际有效的组合列表（考虑前端筛选条件叠加）
 
-    if perms["type"] == "restricted":
-        effective = []
-        for combo in perms["allowed_combinations"]:
-            if frontend_account and combo["account"] != frontend_account:
-                continue
-            if frontend_holder and combo["holder"] != frontend_holder:
-                continue
-            effective.append(combo)
-        return effective
-
+    当前实现：返回空列表表示无特定限制
+    """
     return []
 
 
 def apply_coefficient_to_record(record: dict, username: str) -> dict:
-    """对单条记录的金额字段应用系数"""
-    perms = get_user_permissions(username)
-    if perms["type"] == "all":
-        return record
+    """对单条记录的金额字段应用系数
 
-    if perms["type"] == "restricted":
-        account = record.get("账户")
-        holder = record.get("持有人")
-        for combo in perms["allowed_combinations"]:
-            if combo["account"] == account and combo["holder"] == holder:
-                coeff = combo["coefficient"]
-                if coeff != 1.0:
-                    new_record = dict(record)
-                    for field in ["计算金额", "累计收益", "日收益"]:
-                        if field in new_record and new_record[field] is not None:
-                            try:
-                                new_record[field] = float(new_record[field]) * coeff
-                            except (ValueError, TypeError):
-                                pass
-                    return new_record
-                break
+    当前实现：直接返回原记录，不再应用系数
+    """
     return record
 
 

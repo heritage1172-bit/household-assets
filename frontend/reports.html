@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>报表 - 数据分析</title>
+    <title>统计分析 - 数据分析</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
     <link rel="stylesheet" href="/static/css/shared.css">
     <script>
         tailwind.config = {
@@ -34,8 +35,8 @@
                 <div class="flex items-center space-x-4">
                     <div class="flex space-x-1 md:space-x-3">
                         <a href="/dashboard.html" class="nav-link"><i class="fa fa-list-alt mr-1"></i>投资明细</a>
-                        <a href="/reports.html" class="nav-link active"><i class="fa fa-file-text mr-1"></i>报表</a>
-                        <a href="/admin.html" class="nav-link" id="adminNavLink" style="display:none;"><i class="fa fa-cog mr-1"></i>用户管理</a>
+                        <a href="/reports.html" class="nav-link active"><i class="fa fa-file-text mr-1"></i>统计分析</a>
+                        <a href="/admin.html" class="nav-link" id="adminNavLink" style="display:none;"><i class="fa fa-cog mr-1"></i>后台管理</a>
                     </div>
                     <div id="userInfo" class="text-white text-sm">
                         <i class="fa fa-user mr-1"></i><span id="usernameDisplay"></span>
@@ -49,36 +50,24 @@
     </nav>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in mb-8">
-            <h2 class="text-xl font-semibold text-gray-800 mb-6"><i class="fa fa-download text-primary mr-3"></i>数据导出</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="border border-gray-200 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
-                    <i class="fa fa-file-excel-o text-success text-4xl mb-4"></i>
-                    <h3 class="font-medium text-gray-800 mb-2">导出为 Excel</h3>
-                    <p class="text-sm text-gray-500 mb-4">导出投资明细数据为 Excel 格式</p>
-                    <button class="bg-success text-white px-6 py-2 rounded-lg hover:bg-green-600 transition-colors" onclick="alert('导出功能开发中')">
-                        <i class="fa fa-download mr-2"></i>导出 Excel
-                    </button>
-                </div>
-                <div class="border border-gray-200 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
-                    <i class="fa fa-file-text-o text-primary text-4xl mb-4"></i>
-                    <h3 class="font-medium text-gray-800 mb-2">导出为 CSV</h3>
-                    <p class="text-sm text-gray-500 mb-4">导出投资明细数据为 CSV 格式</p>
-                    <button class="bg-primary text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors" onclick="alert('导出功能开发中')">
-                        <i class="fa fa-download mr-2"></i>导出 CSV
-                    </button>
-                </div>
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-8 animate-fade-in">
+            <h2 class="text-xl font-semibold text-gray-800 mb-6 flex items-center">
+                <i class="fa fa-line-chart text-primary mr-3"></i>最近20天日收益趋势
+            </h2>
+            <div class="h-80">
+                <canvas id="dailyIncomeChart"></canvas>
             </div>
-        </div>
-
-        <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
-            <h2 class="text-xl font-semibold text-gray-800 mb-6"><i class="fa fa-cogs text-primary mr-3"></i>批量操作</h2>
-            <div class="border border-gray-200 rounded-lg p-6 text-center">
-                <i class="fa fa-clock-o text-warning text-4xl mb-4"></i>
-                <h3 class="font-medium text-gray-800 mb-2">批量更新数据</h3>
-                <p class="text-sm text-gray-500 mb-4">批量执行数据更新和计算任务</p>
-                <button class="bg-warning text-white px-6 py-2 rounded-lg hover:bg-yellow-600 transition-colors" onclick="alert('批量操作功能开发中')">
-                    <i class="fa fa-play mr-2"></i>执行批量任务
+            <div id="chartLoading" class="py-12 text-center hidden">
+                <div class="loading-spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">正在加载收益数据...</p>
+            </div>
+            <div id="chartError" class="py-12 text-center hidden">
+                <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
+                </div>
+                <p class="text-red-500">加载收益数据时发生错误</p>
+                <button id="chartRetry" class="mt-4 px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                    <i class="fa fa-refresh mr-2"></i>重试
                 </button>
             </div>
         </div>
@@ -94,6 +83,118 @@
         if (isAdmin()) {
             document.getElementById('adminNavLink').style.display = '';
         }
+
+        let incomeChart = null;
+
+        async function loadIncomeChart() {
+            try {
+                document.getElementById('chartLoading').classList.remove('hidden');
+                document.getElementById('chartError').classList.add('hidden');
+
+                const endDate = new Date();
+                const startDate = new Date();
+                startDate.setDate(startDate.getDate() - 30);
+
+                const requestBody = {
+                    start_date: formatDate(startDate.toISOString().split('T')[0]),
+                    end_date: formatDate(endDate.toISOString().split('T')[0]),
+                    currency: '人民币'
+                };
+
+                const response = await fetchWithErrorHandling('/api/daily-收益', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const data = await parseResponse(response);
+
+                if (data.success && data.data) {
+                    drawIncomeChart(data.data);
+                } else {
+                    document.getElementById('chartError').classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('加载收益数据错误:', error);
+                document.getElementById('chartError').classList.remove('hidden');
+            } finally {
+                document.getElementById('chartLoading').classList.add('hidden');
+            }
+        }
+
+        function formatDate(dateString, format = 'yyyy-mm-dd') {
+            if (!dateString) return '-';
+            try {
+                const date = new Date(dateString);
+                if (isNaN(date.getTime())) return dateString;
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return format === 'mm-dd' ? `${month}-${day}` : `${year}-${month}-${day}`;
+            } catch (error) {
+                return dateString;
+            }
+        }
+
+        function drawIncomeChart(data) {
+            const ctx = document.getElementById('dailyIncomeChart').getContext('2d');
+            const dates = data.map(item => formatDate(item.date, 'mm-dd'));
+            const values = data.map(item => {
+                const value = parseFloat(item.收益);
+                return isNaN(value) ? 0 : value;
+            });
+
+            if (incomeChart) {
+                incomeChart.destroy();
+            }
+
+            incomeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '日收益',
+                        data: values,
+                        backgroundColor: 'rgba(30, 64, 175, 0.8)',
+                        borderColor: 'rgba(30, 64, 175, 1)',
+                        borderWidth: 1,
+                        tension: 4,
+                        fill: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function (context) {
+                                    const value = context.raw;
+                                    return `收益: ¥ ${Math.round(value).toLocaleString()}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function (value) {
+                                    return '¥ ' + Math.round(value).toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.getElementById('chartRetry').addEventListener('click', loadIncomeChart);
+        loadIncomeChart();
     })();
     </script>
 </body>

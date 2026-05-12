@@ -258,14 +258,14 @@
                     <div class="flex items-center space-x-4">
                         <!-- 功能导航 -->
                         <div class="flex space-x-1 md:space-x-3">
-                            <a href="/dashboard.html" class="nav-link active">
+                            <a href="/dashboard.html" class="nav-link active" data-page="investment-detail">
                                 <i class="fa fa-list-alt mr-1"></i>投资明细
                             </a>
                             <a href="/reports.html" class="nav-link">
-                                <i class="fa fa-file-text mr-1"></i>报表
+                                <i class="fa fa-file-text mr-1"></i>统计分析
                             </a>
                             <a href="/admin.html" class="nav-link" id="adminNavLink" style="display:none;">
-                                <i class="fa fa-cog mr-1"></i>用户管理
+                                <i class="fa fa-cog mr-1"></i>后台管理
                             </a>
                         </div>
                         <!-- 当前用户显示 -->
@@ -347,53 +347,49 @@
                         </div>
                     </div>
 
-                    <!-- 总投资金额 -->
+                    <!-- 持仓金额 -->
                     <div class="stat-card rounded-xl p-6 hover-lift">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-gray-600">持仓金额</p>
-                                <p id="total_amount" class="text-2xl font-bold text-success">¥0</p>
-                            </div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">持仓金额</p>
+                            <p id="total_amount" class="text-2xl font-bold text-success">¥0</p>
+                            <div id="total_amount_by_currency" class="hidden mt-2 space-y-1"></div>
                         </div>
                     </div>
 
                     <!-- 日收益 -->
                     <div class="stat-card rounded-xl p-6 hover-lift">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-gray-600">日收益</p>
-                                <p id="daily_profit_sum" class="text-2xl font-bold text-warning">¥0</p>
-                            </div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">日收益</p>
+                            <p id="daily_profit_sum" class="text-2xl font-bold text-warning">¥0</p>
+                            <div id="daily_profit_sum_by_currency" class="hidden mt-2 space-y-1"></div>
                         </div>
                     </div>
 
                     <!-- 日收益率 -->
                     <div class="stat-card rounded-xl p-6 hover-lift">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-gray-600">日收益率</p>
-                                <p id="daily_return_rate" class="text-2xl font-bold text-danger">0.00%</p>
-                            </div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">日收益率</p>
+                            <p id="daily_return_rate" class="text-2xl font-bold text-danger">0.00%</p>
+                            <div id="daily_return_rate_by_currency" class="hidden mt-2 space-y-1"></div>
                         </div>
                     </div>
 
                     <!-- 持仓收益 -->
                     <div class="stat-card rounded-xl p-6 hover-lift">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-gray-600">持仓收益</p>
-                                <p id="total_return" class="text-2xl font-bold text-accent">¥0</p>
-                            </div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">持仓收益</p>
+                            <p id="total_return" class="text-2xl font-bold text-accent">¥0</p>
+                            <div id="total_return_by_currency" class="hidden mt-2 space-y-1"></div>
                         </div>
                     </div>
 
                     <!-- 累计收益 -->
                     <div class="stat-card rounded-xl p-6 hover-lift">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-gray-600">累计收益</p>
-                                <p id="total_income" class="text-2xl font-bold text-secondary">¥0</p>
-                            </div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">累计收益</p>
+                            <p id="total_income" class="text-2xl font-bold text-secondary">¥0</p>
+                            <div id="total_income_by_currency" class="hidden mt-2 space-y-1"></div>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -404,7 +400,14 @@
                         <h2 class="text-xl font-semibold text-gray-800 flex items-center">
                             <i class="fa fa-table text-primary mr-3"></i>投资明细数据
                         </h2>
-                        <p class="text-sm text-gray-500">共 <span id="tableCount" class="font-medium">0</span> 条记录</p>
+                        <div class="flex items-center space-x-4">
+                            <!-- 币种切换按钮 -->
+                            <div class="flex bg-gray-100 rounded-lg p-1">
+                                <button id="rmbBtn" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-white text-primary shadow-sm" data-currency="人民币">人民币</button>
+                                <button id="localCurrencyBtn" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-600 hover:text-gray-800" data-currency="本币">本币</button>
+                            </div>
+                            <p class="text-sm text-gray-500">共 <span id="tableCount" class="font-medium">0</span> 条记录</p>
+                        </div>
                     </div>
 
                     <div class="table-container">
@@ -460,6 +463,13 @@
                                         </div>
                                         <div class="resize-handle"></div>
                                     </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="币种">
+                                        <div class="sortable-header">
+                                            币种
+                                            <span class="sort-indicator"></span>
+                                        </div>
+                                        <div class="resize-handle"></div>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody id="dataTableBody" class="bg-white divide-y divide-gray-200">
@@ -496,33 +506,6 @@
                 </div>
             </div>
 
-            <!-- 投资收益页面 -->
-            <div id="investment收益-page" class="page-content hidden">
-                <div class="bg-white rounded-xl shadow-lg p-6 mb-8 animate-fade-in">
-                    <h2 class="text-xl font-semibold text-gray-800 mb-6 flex items-center">
-                        <i class="fa fa-line-chart text-primary mr-3"></i>最近20天日收益趋势
-                    </h2>
-
-                    <div class="h-80">
-                        <canvas id="收益Chart"></canvas>
-                    </div>
-                </div>
-
-                <div id="收益-loading" class="py-12 text-center hidden">
-                    <div class="loading-spinner mx-auto mb-4"></div>
-                    <p class="text-gray-500">正在加载收益数据...</p>
-                </div>
-
-                <div id="收益-error" class="py-12 text-center hidden">
-                    <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
-                    </div>
-                    <p class="text-red-500">加载收益数据时发生错误</p>
-                    <button id="收益-retry" class="mt-4 px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors duration-200">
-                        <i class="fa fa-refresh mr-2"></i>重试
-                    </button>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -538,7 +521,6 @@
         let currentFilteredData = []; // 存储组合类型/账户/持有人筛选后的有效数据
         let currentSortField = null;
         let currentSortDirection = 'asc'; // 'asc' 或 'desc'
-        let 收益Chart = null;
 
         // 页面加载时优先校验登录状态（核心逻辑）
         document.addEventListener('DOMContentLoaded', async function () {
@@ -567,23 +549,29 @@
             // 导航切换事件
             document.querySelectorAll('.nav-link').forEach(link => {
                 link.addEventListener('click', function (e) {
+                    const pageId = this.getAttribute('data-page');
+                    if (!pageId) {
+                        // 没有 data-page 的外部链接，允许默认跳转
+                        return;
+                    }
+
                     e.preventDefault();
+                    e.stopPropagation();
 
                     // 更新导航激活状态
                     document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
                     this.classList.add('active');
 
                     // 显示对应的页面
-                    const pageId = this.getAttribute('data-page');
                     document.querySelectorAll('.page-content').forEach(page => {
                         page.classList.add('hidden');
                     });
-                    document.getElementById(`${pageId}-page`).classList.remove('hidden');
-
-                    // 如果是收益页面，加载数据
-                    if (pageId === 'investment收益') {
-                        load收益Data();
+                    const targetPage = document.getElementById(`${pageId}-page`);
+                    if (targetPage) {
+                        targetPage.classList.remove('hidden');
                     }
+
+                    return false;
                 });
             });
         });
@@ -631,8 +619,11 @@
                     // 加载最新日期对应的筛选选项
                     const latestDate = window.latestAvailableDate;
                     if (latestDate) {
-                        await getFiltersByDate(latestDate);
+                        await getFiltersByDate(latestDate, '', window.currentCurrency);
                     }
+
+                    // 绑定事件监听器
+                    setupEventListeners();
 
                     hideLoading();
                     console.log('初始化成功，下拉框数据已填充');
@@ -731,7 +722,7 @@
         /**
          * 根据选择的日期获取可用的筛选选项
          */
-        async function getFiltersByDate(date, portfolioType = '') {
+        async function getFiltersByDate(date, portfolioType = '', currency = '') {
             if (!date) {
                 // 如果未选择日期，重置为原始数据
                 populateDropdowns(originalDropdownData);
@@ -746,6 +737,9 @@
                 const requestBody = { date };
                 if (portfolioType) {
                     requestBody.portfolioType = portfolioType;
+                }
+                if (currency) {
+                    requestBody.currency = currency;
                 }
 
                 const response = await fetchWithErrorHandling('/api/filters-by-date', {
@@ -782,12 +776,7 @@
             // 组合类型筛选变化事件
             document.getElementById('portfolioTypeFilter').addEventListener('change', async function () {
                 await filterAccountsByPortfolioType();
-                // 如果当前在收益页面，重新加载图表数据
-                const 收益Page = document.getElementById('investment收益-page');
-                if (收益Page && !收益Page.classList.contains('hidden')) {
-                    load收益Data();
-                }
-            });                       
+            });
 
             // 重试按钮
             document.getElementById('retryBtn').addEventListener('click', function () {
@@ -803,26 +792,53 @@
                 document.getElementById('accountFilter').value = '';
                 document.getElementById('holderFilter').value = '';
 
-                // 只有选择了日期才加载筛选选项（同时考虑投资类型）
+                // 只有选择了日期才加载筛选选项（同时考虑投资类型和币种）
                 if (selectedDate) {
-                    await getFiltersByDate(selectedDate, portfolioType);
+                    await getFiltersByDate(selectedDate, portfolioType, window.currentCurrency);
                 }
             });
+
+            // 币种按钮事件监听
+            document.getElementById('rmbBtn').addEventListener('click', async function() {
+                if (window.currentCurrency === '人民币') return;
+
+                // 更新按钮样式
+                updateCurrencyButtonStyle('人民币');
+                window.currentCurrency = '人民币';
+
+                // 重新加载筛选选项和数据
+                await reloadDataWithCurrency();
+            });
+
+            document.getElementById('localCurrencyBtn').addEventListener('click', async function() {
+                if (window.currentCurrency === '本币') return;
+
+                // 更新按钮样式
+                updateCurrencyButtonStyle('本币');
+                window.currentCurrency = '本币';
+
+                // 重新加载筛选选项和数据
+                await reloadDataWithCurrency();
+            });
+
+            // 初始化默认币种（人民币）
+            updateCurrencyButtonStyle('人民币');
+            window.currentCurrency = '人民币';
 
             // 新增：账户筛选变化事件
             document.getElementById('accountFilter').addEventListener('change', async function () {
                 const selectedAccount = this.value;
                 const holderSelect = document.getElementById('holderFilter');
 
-                // 保存当前日期和投资类型用于过滤
+                // 保存当前日期、投资类型和币种用于过滤
                 const currentDate = document.getElementById('dateFilter').value;
                 const portfolioType = document.getElementById('portfolioTypeFilter').value;
 
-                // 如果未选择账户，恢复该日期下的所有持有人（考虑投资类型）
+                // 如果未选择账户，恢复该日期下的所有持有人（考虑投资类型和币种）
                 if (!selectedAccount) {
                     if (currentDate) {
                         // 调用已有的按日期获取筛选条件接口
-                        await getFiltersByDate(currentDate, portfolioType);
+                        await getFiltersByDate(currentDate, portfolioType, window.currentCurrency);
                     } else {
                         // 没有日期时使用原始数据
                         populateDropdowns(originalDropdownData);
@@ -838,6 +854,9 @@
                     const requestBody = { account: selectedAccount };
                     if (portfolioType) {
                         requestBody.portfolioType = portfolioType;
+                    }
+                    if (window.currentCurrency) {
+                        requestBody.currency = window.currentCurrency;
                     }
 
                     const response = await fetchWithErrorHandling('/api/holders-by-account', {
@@ -875,9 +894,6 @@
                 }
             });
 
-            // 收益页面重试按钮
-            document.getElementById('收益-retry').addEventListener('click', load收益Data);
-
             // 重置按钮点击事件绑定
             document.getElementById('resetBtn').addEventListener('click', async function () {
                 await resetFilters(); // 点击时执行重置逻辑
@@ -892,7 +908,7 @@
             if (!portfolioType) {
                 // 全部类型：恢复原始数据（如果有日期则按日期获取）
                 if (currentDate) {
-                    await getFiltersByDate(currentDate);
+                    await getFiltersByDate(currentDate, '', window.currentCurrency);
                 } else {
                     populateDropdowns(originalDropdownData);
                 }
@@ -901,8 +917,8 @@
 
             // 有投资类型筛选
             if (currentDate) {
-                // 按日期+投资类型获取筛选条件
-                await getFiltersByDate(currentDate, portfolioType);
+                // 按日期+投资类型+币种获取筛选条件
+                await getFiltersByDate(currentDate, portfolioType, window.currentCurrency);
             } else {
                 // 未选日期时无法精确筛选，保持当前数据
                 // 清空账户和持有人选择
@@ -950,7 +966,8 @@
                     '年化收益率',
                     '累计收益',
                     '日收益',
-                    '计算金额'
+                    '计算金额',
+                    '币种'
                 ];
 
                 // 为每个字段创建单元格
@@ -964,9 +981,12 @@
                     // 特殊字段格式化
                     if (field === '年化收益率') {
                         // 收益率显示为百分比，保留2位小数
-                        cell.textContent = value ? `${(value).toFixed(1)}%` : '0.0%';
+                        cell.textContent = value ? `${Number(value).toFixed(1)}%` : '0.0%';
                         // 收益为正绿色，为负红色
-                        cell.className += value > 0 ? ' text-red-600' : (value < 0 ? ' text-green-600' : ''); 
+                        cell.className += value > 0 ? ' text-red-600' : (value < 0 ? ' text-green-600' : '');
+                    } else if (field === '币种') {
+                        // 币种直接显示
+                        cell.textContent = value || '-';
                     } else if (['累计收益', '日收益', '计算金额'].includes(field)) {
                         // 金额字段格式化
                         cell.textContent = value ? `${Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : '0';
@@ -1009,13 +1029,88 @@
             // 显示统计区域（如果之前隐藏的话）
             document.getElementById('statisticsSection').classList.remove('hidden');
 
-            // 更新各个统计指标
+            const isLocalCurrency = window.currentCurrency === '本币';
+
+            // 更新总记录数
             document.getElementById('total_records').textContent = stats.total_records || 0;
-            document.getElementById('total_amount').textContent = stats.total_amount ? `¥${formatNumber(stats.total_amount, 0)}` : '¥0';
-            document.getElementById('daily_profit_sum').textContent = stats.daily_profit_sum ? `¥${formatNumber(stats.daily_profit_sum, 0)}` : '¥0';
-            document.getElementById('daily_return_rate').textContent = stats.daily_return_rate ? `${stats.daily_return_rate.toFixed(2)}%` : '0.00%';
-            document.getElementById('total_return').textContent = stats.total_return ? `¥${formatNumber(stats.total_return, 0)}` : '¥0';
-            document.getElementById('total_income').textContent = stats.total_income ? `¥${formatNumber(stats.total_income, 0)}` : '¥0';
+
+            if (isLocalCurrency) {
+                // 隐藏单一汇总数字
+                document.getElementById('total_amount').classList.add('hidden');
+                document.getElementById('daily_profit_sum').classList.add('hidden');
+                document.getElementById('daily_return_rate').classList.add('hidden');
+                document.getElementById('total_return').classList.add('hidden');
+                document.getElementById('total_income').classList.add('hidden');
+                // 显示按币种分组
+                renderCurrencyStats('total_amount', stats.currency_stats, 'total_amount', false);
+                renderCurrencyStats('daily_profit_sum', stats.currency_stats, 'daily_profit', false);
+                renderCurrencyStats('daily_return_rate', stats.currency_stats, 'daily_return_rate', true);
+                renderCurrencyStats('total_return', stats.currency_stats, 'total_return', false);
+                renderCurrencyStats('total_income', stats.currency_stats, 'total_income', false);
+            } else {
+                // 显示单一汇总数字
+                document.getElementById('total_amount').classList.remove('hidden');
+                document.getElementById('daily_profit_sum').classList.remove('hidden');
+                document.getElementById('daily_return_rate').classList.remove('hidden');
+                document.getElementById('total_return').classList.remove('hidden');
+                document.getElementById('total_income').classList.remove('hidden');
+                // 隐藏按币种分组
+                hideCurrencyStats();
+
+                document.getElementById('total_amount').textContent = stats.total_amount ? `¥${formatNumber(stats.total_amount, 0)}` : '¥0';
+                document.getElementById('daily_profit_sum').textContent = stats.daily_profit_sum ? `¥${formatNumber(stats.daily_profit_sum, 0)}` : '¥0';
+                document.getElementById('daily_return_rate').textContent = stats.daily_return_rate ? `${stats.daily_return_rate.toFixed(2)}%` : '0.00%';
+                document.getElementById('total_return').textContent = stats.total_return ? `¥${formatNumber(stats.total_return, 0)}` : '¥0';
+                document.getElementById('total_income').textContent = stats.total_income ? `¥${formatNumber(stats.total_income, 0)}` : '¥0';
+            }
+        }
+
+        function renderCurrencyStats(elementId, currencyStats, field, isPercent) {
+            const container = document.getElementById(`${elementId}_by_currency`);
+            if (!container) return;
+            container.classList.remove('hidden');
+            container.innerHTML = '';
+            if (!currencyStats) return;
+
+            const currencySymbols = {
+                '人民币': '¥',
+                '美元': '$',
+                '港币': 'HK$',
+                '港元': 'HK$',
+            };
+
+            const currencyOrder = ['人民币', '美元', '港币', '港元'];
+            for (const currency of currencyOrder) {
+                const values = currencyStats[currency];
+                if (!values) continue;
+                const symbol = currencySymbols[currency] || '';
+                const value = values[field];
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center text-sm';
+                const label = document.createElement('span');
+                label.className = 'text-gray-500';
+                label.textContent = currency;
+                const amount = document.createElement('span');
+                if (isPercent) {
+                    amount.className = 'font-medium text-gray-900';
+                    amount.textContent = `${Number(value).toFixed(2)}%`;
+                } else {
+                    const num = Number(value);
+                    const colorClass = num > 0 ? 'text-red-600' : (num < 0 ? 'text-green-600' : 'text-gray-900');
+                    amount.className = `font-medium ${colorClass}`;
+                    amount.textContent = `${symbol}${formatNumber(num, 0)}`;
+                }
+                row.appendChild(label);
+                row.appendChild(amount);
+                container.appendChild(row);
+            }
+        }
+
+        function hideCurrencyStats() {
+            ['total_amount', 'daily_profit_sum', 'daily_return_rate', 'total_return', 'total_income'].forEach(id => {
+                const el = document.getElementById(`${id}_by_currency`);
+                if (el) el.classList.add('hidden');
+            });
         }
         
         // 修改搜索按钮点击事件处理函数，添加组合类型筛选逻辑
@@ -1037,6 +1132,10 @@
                 const requestBody = { date, account, holder };
                 if (portfolioType) {
                     requestBody.portfolioType = portfolioType;
+                }
+                // 使用当前币种
+                if (window.currentCurrency) {
+                    requestBody.currency = window.currentCurrency;
                 }
                 const response = await fetchWithErrorHandling('/api/data', {
                     method: 'POST',
@@ -1120,6 +1219,7 @@
 
                 // 累计收益
                 stats.total_income = Number(statistics?.total_income) || 0;
+                stats.currency_stats = statistics?.currency_stats || {};
 
                 return stats;
             }
@@ -1140,10 +1240,14 @@
             // 获取最新可用日期
             const latestDate = window.latestAvailableDate || '';
 
-            // 重置投资类型、账户、持有人
+            // 重置币种、投资类型、账户、持有人
             document.getElementById('portfolioTypeFilter').value = '';
             document.getElementById('accountFilter').value = '';
             document.getElementById('holderFilter').value = '';
+
+            // 重置币种为人民币（默认）
+            window.currentCurrency = '人民币';
+            updateCurrencyButtonStyle('人民币');
 
             // 日期设为最新可用日期，同步更新 flatpickr 内部状态
             document.getElementById('dateFilter').value = latestDate;
@@ -1153,7 +1257,7 @@
 
             // 根据最新日期加载对应筛选选项
             if (latestDate) {
-                await getFiltersByDate(latestDate);
+                await getFiltersByDate(latestDate, '', '');
             } else {
                 populateDropdowns(originalDropdownData);
             }
@@ -1175,6 +1279,49 @@
             document.getElementById('tableCount').textContent = '0';
             document.getElementById('daily_return_rate').textContent = '0%';
             document.getElementById('total_income').textContent = '¥0';
+        }
+
+        /**
+         * 更新币种按钮样式
+         */
+        function updateCurrencyButtonStyle(currency) {
+            const rmbBtn = document.getElementById('rmbBtn');
+            const localCurrencyBtn = document.getElementById('localCurrencyBtn');
+
+            if (currency === '人民币') {
+                rmbBtn.classList.add('bg-white', 'text-primary', 'shadow-sm');
+                rmbBtn.classList.remove('text-gray-600', 'hover:text-gray-800');
+                localCurrencyBtn.classList.remove('bg-white', 'text-primary', 'shadow-sm');
+                localCurrencyBtn.classList.add('text-gray-600', 'hover:text-gray-800');
+            } else {
+                localCurrencyBtn.classList.add('bg-white', 'text-primary', 'shadow-sm');
+                localCurrencyBtn.classList.remove('text-gray-600', 'hover:text-gray-800');
+                rmbBtn.classList.remove('bg-white', 'text-primary', 'shadow-sm');
+                rmbBtn.classList.add('text-gray-600', 'hover:text-gray-800');
+            }
+        }
+
+        /**
+         * 根据当前币种重新加载数据
+         */
+        async function reloadDataWithCurrency() {
+            const date = document.getElementById('dateFilter').value;
+            const portfolioType = document.getElementById('portfolioTypeFilter').value;
+
+            // 重置账户和持有人选择
+            document.getElementById('accountFilter').value = '';
+            document.getElementById('holderFilter').value = '';
+
+            // 如果有日期，重新加载筛选选项
+            if (date) {
+                await getFiltersByDate(date, portfolioType, window.currentCurrency);
+            }
+
+            // 如果已有查询结果，自动重新查询
+            if (currentFilteredData && currentFilteredData.length > 0) {
+                document.getElementById('searchBtn').click();
+            }
+
         }
 
         /**
@@ -1405,11 +1552,22 @@
                 const date = document.getElementById('dateFilter').value;
                 const account = document.getElementById('accountFilter').value;
                 const holder = document.getElementById('holderFilter').value;
+                const portfolioType = document.getElementById('portfolioTypeFilter').value;
+
+                // 构建请求体，包含币种参数
+                const requestBody = { date, account, holder };
+                if (portfolioType) {
+                    requestBody.portfolioType = portfolioType;
+                }
+                // 使用当前币种
+                if (window.currentCurrency) {
+                    requestBody.currency = window.currentCurrency;
+                }
 
                 const response = await fetchWithErrorHandling('/api/data', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ date, account, holder })
+                    body: JSON.stringify(requestBody)
                 });
 
                 const result = await parseResponse(response);
@@ -1419,7 +1577,7 @@
                     // 存储完整数据用于排序
                     allData = result.data || [];  // 关键：将数据保存到全局变量
                     updateTable(allData);
-                    displayStatistics(result.statistics);
+                    updateStatistics(result.statistics || {});
                     document.getElementById('tableCount').textContent = allData.length;
                 }
             } catch (error) {
@@ -1430,122 +1588,6 @@
             }
         }        
                 
-        /**
-         * 加载收益数据并绘制图表
-         */
-        async function load收益Data() {
-            try {
-                document.getElementById('收益-loading').classList.remove('hidden');
-                document.getElementById('收益-error').classList.add('hidden');
-
-                // 计算30天前的日期
-                const endDate = new Date();
-                const startDate = new Date();
-                startDate.setDate(startDate.getDate() - 30);
-
-                const portfolioType = document.getElementById('portfolioTypeFilter').value;
-                const requestBody = {
-                    start_date: formatDate(startDate.toISOString().split('T')[0]),
-                    end_date: formatDate(endDate.toISOString().split('T')[0])
-                };
-                if (portfolioType) {
-                    requestBody.portfolioType = portfolioType;
-                }
-
-                const response = await fetchWithErrorHandling('/api/daily-收益', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(requestBody)
-                });
-
-                const data = await parseResponse(response);
-
-                if (data.success && data.data) {
-                    // 绘制图表
-                    draw收益Chart(data.data);
-                } else {
-                    document.getElementById('收益-error').classList.remove('hidden');
-                }
-            } catch (error) {
-                console.error('加载收益数据错误:', error);
-                document.getElementById('收益-error').classList.remove('hidden');
-            } finally {
-                document.getElementById('收益-loading').classList.add('hidden');
-            }
-        }
-
-        /**
-         * 绘制收益图表
-         */
-        function draw收益Chart(data) {
-            const ctx = document.getElementById('收益Chart').getContext('2d');
-
-            // 准备图表数据
-            const dates = data.map(item => formatDate(item.date, 'mm-dd'));
-            //const 收益s = data.map(item => item.收益);
-            const 收益s = data.map(item => {
-                const value = parseFloat(item.收益);
-                return isNaN(value) ? 0 : value; // 如果转换失败，默认为0
-            });
-
-            // 如果图表已存在，先销毁
-            if (收益Chart) {
-                收益Chart.destroy();
-            }
-
-            // 创建新图表
-            收益Chart = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: dates,
-                    datasets: [{
-                        label: '日收益',
-                        data: 收益s,
-                        backgroundColor: 'rgba(30, 64, 175, 0.8)',
-                        borderColor: 'rgba(30, 64, 175, 1)',
-                        borderWidth: 1,
-                        tension: 4,
-                        fill: false,
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            display: false
-                        },
-                        tooltip: {
-                            mode: 'index',
-                            intersect: false,
-                            callbacks: {
-                                label: function (context) {
-                                    // 关键修复：使用 context.raw 获取当前数据值
-                                    const value = context.raw;
-                                    return `收益: ¥ ${Math.round(value).toLocaleString()}`;
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            grid: {
-                                display: false
-                            }
-                        },
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: function (value) {
-                                    return '¥ ' + Math.round(value).toLocaleString();
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-        }
-
         /**
          * 带错误处理的fetch请求
          */
@@ -1706,5 +1748,13 @@
     </script>    
     <script src="/static/js/auth.js"></script>
     <script src="/static/js/api.js"></script>
+    <script>
+        // 页面加载时检查登录状态（初始化已在主脚本中完成）
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!requireAuth()) {
+                return;
+            }
+        });
+    </script>
 </body>
 </html>

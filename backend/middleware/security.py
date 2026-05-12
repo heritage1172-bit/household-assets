@@ -31,11 +31,21 @@ class SecurityHeadersMiddleware:
             if message["type"] == "http.response.start":
                 headers = message.get("headers", [])
 
+                # 开发环境允许内联脚本（前端页面大量使用内联 <script>）
+                # 生产环境应重构为外部 JS 文件后移除 'unsafe-inline'
+                is_prod = os.environ.get("ENVIRONMENT") == "production"
+                script_src = (
+                    b"script-src 'self'"
+                    if is_prod else
+                    b"script-src 'self' 'unsafe-inline'"
+                )
+
                 csp_value = (
                     b"default-src 'self'; "
-                    b"script-src 'self' cdn.jsdelivr.net cdnjs.cloudflare.com; "
-                    b"style-src 'self' 'unsafe-inline' cdn.jsdelivr.net; "
-                    b"font-src 'self' cdnjs.cloudflare.com; "
+                    + script_src +
+                    b" cdn.jsdelivr.net cdnjs.cloudflare.com cdn.tailwindcss.com; "
+                    b"style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdn.tailwindcss.com; "
+                    b"font-src 'self' cdnjs.cloudflare.com cdn.jsdelivr.net; "
                     b"img-src 'self' data:; "
                     b"connect-src 'self'; "
                     b"frame-ancestors 'none'; "

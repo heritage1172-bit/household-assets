@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>用户管理 - 数据分析</title>
+    <title>后台管理 - 数据分析</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/shared.css">
@@ -35,8 +35,8 @@
                 <div class="flex items-center space-x-4">
                     <div class="flex space-x-1 md:space-x-3">
                         <a href="/dashboard.html" class="nav-link"><i class="fa fa-list-alt mr-1"></i>投资明细</a>
-                        <a href="/reports.html" class="nav-link"><i class="fa fa-file-text mr-1"></i>报表</a>
-                        <a href="/admin.html" class="nav-link active"><i class="fa fa-cog mr-1"></i>用户管理</a>
+                        <a href="/reports.html" class="nav-link"><i class="fa fa-file-text mr-1"></i>统计分析</a>
+                        <a href="/admin.html" class="nav-link active"><i class="fa fa-cog mr-1"></i>后台管理</a>
                     </div>
                     <div id="userInfo" class="text-white text-sm">
                         <i class="fa fa-user mr-1"></i><span id="usernameDisplay"></span>
@@ -50,40 +50,300 @@
     </nav>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <!-- 用户列表 -->
-        <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
+
+        <!-- ========== 交易记录管理 ========== -->
+        <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in mb-8">
             <div class="flex justify-between items-center mb-6">
-                <h2 class="text-xl font-semibold text-gray-800"><i class="fa fa-users text-primary mr-3"></i>用户管理</h2>
-                <button id="addUserBtn" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200">
-                    <i class="fa fa-plus mr-2"></i>添加用户
+                <h2 class="text-xl font-semibold text-gray-800"><i class="fa fa-exchange text-primary mr-3"></i>交易记录管理</h2>
+                <button id="addTradeBtn" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                    <i class="fa fa-plus mr-2"></i>新增记录
                 </button>
             </div>
 
-            <div id="loadingState" class="py-8 text-center hidden">
-                <div class="loading-spinner mx-auto mb-4"></div>
-                <p class="text-gray-500">正在加载用户数据...</p>
+            <!-- 筛选区域 -->
+            <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">账户</label>
+                        <input type="text" id="filterAccount" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="输入账户">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">持有人</label>
+                        <input type="text" id="filterHolder" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="输入持有人">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">代码</label>
+                        <input type="text" id="filterCode" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="输入代码">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">操作</label>
+                        <select id="filterOperation" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent">
+                            <option value="">全部</option>
+                            <option value="买入">买入</option>
+                            <option value="卖出">卖出</option>
+                            <option value="红利再投">红利再投</option>
+                            <option value="现金分红">现金分红</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">开始日期</label>
+                        <input type="date" id="filterStartDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">结束日期</label>
+                        <input type="date" id="filterEndDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent">
+                    </div>
+                </div>
+                <div class="mt-3 flex justify-end">
+                    <button id="searchTradeBtn" class="bg-primary text-white px-5 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm">
+                        <i class="fa fa-search mr-1"></i>查询
+                    </button>
+                    <button id="resetTradeFilterBtn" class="ml-2 px-5 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors text-sm">
+                        <i class="fa fa-refresh mr-1"></i>重置
+                    </button>
+                </div>
             </div>
 
-            <div id="userTableContainer">
-                <table class="min-w-full divide-y divide-gray-200">
+            <!-- 加载状态 -->
+            <div id="tradeLoadingState" class="py-8 text-center hidden">
+                <div class="loading-spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">正在加载交易记录...</p>
+            </div>
+
+            <!-- 表格 -->
+            <div id="tradeTableContainer" class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">用户名</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">角色</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">权限数量</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">日期</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">账户</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">持有人</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">代码</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">名称</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">数量</th>
+                            <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">价格</th>
+                            <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">金额</th>
+                            <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">手续费</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">投资类型</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">子类型</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">币种</th>
+                            <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase">操作</th>
                         </tr>
                     </thead>
-                    <tbody id="userTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    <tbody id="tradeTableBody" class="bg-white divide-y divide-gray-200"></tbody>
                 </table>
-                <div id="emptyState" class="py-8 text-center hidden">
-                    <p class="text-gray-500">暂无用户数据</p>
+                <div id="tradeEmptyState" class="py-8 text-center hidden">
+                    <p class="text-gray-500">暂无交易记录</p>
+                </div>
+                <!-- 分页 -->
+                <div id="tradePagination" class="flex justify-between items-center mt-4 hidden">
+                    <span class="text-sm text-gray-500" id="tradePaginationInfo"></span>
+                    <div class="flex space-x-2">
+                        <button id="tradePrevPage" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm disabled:opacity-50">上一页</button>
+                        <button id="tradeNextPage" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm disabled:opacity-50">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快捷操作卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- 数据导出 -->
+            <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4"><i class="fa fa-download text-primary mr-2"></i>数据导出</h2>
+                <div class="space-y-3">
+                    <div class="border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow">
+                        <i class="fa fa-file-excel-o text-success text-3xl mb-3"></i>
+                        <h3 class="font-medium text-gray-800 mb-1 text-sm">导出为 Excel</h3>
+                        <p class="text-xs text-gray-500 mb-3">导出投资明细数据为 Excel 格式</p>
+                        <button class="bg-success text-white px-4 py-1.5 rounded-lg hover:bg-green-600 transition-colors text-sm" onclick="alert('导出功能开发中')">
+                            <i class="fa fa-download mr-1"></i>导出 Excel
+                        </button>
+                    </div>
+                    <div class="border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow">
+                        <i class="fa fa-file-text-o text-primary text-3xl mb-3"></i>
+                        <h3 class="font-medium text-gray-800 mb-1 text-sm">导出为 CSV</h3>
+                        <p class="text-xs text-gray-500 mb-3">导出投资明细数据为 CSV 格式</p>
+                        <button class="bg-primary text-white px-4 py-1.5 rounded-lg hover:bg-blue-700 transition-colors text-sm" onclick="alert('导出功能开发中')">
+                            <i class="fa fa-download mr-1"></i>导出 CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 批量操作 -->
+            <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4"><i class="fa fa-cogs text-primary mr-2"></i>批量操作</h2>
+                <div class="border border-gray-200 rounded-lg p-6 text-center h-full flex flex-col justify-center">
+                    <i class="fa fa-clock-o text-warning text-4xl mb-4"></i>
+                    <h3 class="font-medium text-gray-800 mb-2">批量更新数据</h3>
+                    <p class="text-sm text-gray-500 mb-4">批量执行数据更新和计算任务</p>
+                    <button class="bg-warning text-white px-6 py-2 rounded-lg hover:bg-yellow-600 transition-colors" onclick="alert('批量操作功能开发中')">
+                        <i class="fa fa-play mr-2"></i>执行批量任务
+                    </button>
+                </div>
+            </div>
+
+            <!-- 用户管理 -->
+            <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-gray-800"><i class="fa fa-users text-primary mr-2"></i>用户管理</h2>
+                    <button id="addUserBtn" class="bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors text-sm">
+                        <i class="fa fa-plus mr-1"></i>添加用户
+                    </button>
+                </div>
+
+                <div id="loadingState" class="py-8 text-center hidden">
+                    <div class="loading-spinner mx-auto mb-4"></div>
+                    <p class="text-gray-500">正在加载用户数据...</p>
+                </div>
+
+                <div id="userTableContainer">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">用户名</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">角色</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                    <div id="emptyState" class="py-8 text-center hidden">
+                        <p class="text-gray-500">暂无用户数据</p>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 添加/编辑用户 Modal -->
+    <!-- ========== 交易记录 Modal ========== -->
+    <div id="tradeModal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl p-6 relative my-8">
+                <h3 id="tradeModalTitle" class="text-xl font-bold text-gray-800 mb-4">新增交易记录</h3>
+                <form id="tradeForm" class="space-y-4">
+                    <input type="hidden" id="editTradeId">
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">账户 <span class="text-danger">*</span></label>
+                            <input type="text" id="tradeAccount" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">持有人 <span class="text-danger">*</span></label>
+                            <input type="text" id="tradeHolder" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">日期 <span class="text-danger">*</span></label>
+                            <input type="date" id="tradeDate" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">代码 <span class="text-danger">*</span></label>
+                            <input type="text" id="tradeCode" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm" placeholder="输入代码后自动获取名称和币种">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">名称</label>
+                            <input type="text" id="tradeName" readonly class="w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-500 cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">币种</label>
+                            <input type="text" id="tradeCurrency" readonly class="w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-500 cursor-not-allowed">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">操作 <span class="text-danger">*</span></label>
+                            <select id="tradeOperation" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                                <option value="">请选择</option>
+                                <option value="买入">买入</option>
+                                <option value="卖出">卖出</option>
+                                <option value="红利再投">红利再投</option>
+                                <option value="现金分红">现金分红</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">数量 <span class="text-danger">*</span></label>
+                            <input type="number" id="tradeQuantity" step="0.0001" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">价格 <span class="text-danger">*</span></label>
+                            <input type="number" id="tradePrice" step="0.0001" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">金额 <span class="text-danger">*</span></label>
+                            <input type="number" id="tradeAmount" step="0.01" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                            <p class="text-xs text-gray-400 mt-1">自动计算：数量 x 价格</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">手续费</label>
+                            <input type="number" id="tradeFee" step="0.01" min="0" value="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">投资类型 <span class="text-danger">*</span></label>
+                            <select id="tradePortfolioType" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                                <option value="">请选择</option>
+                                <option value="配置">配置</option>
+                                <option value="交易">交易</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">投资子类型 <span class="text-danger">*</span></label>
+                            <select id="tradePortfolioSubtype" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                                <option value="">请先选择投资类型</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700">备注</label>
+                            <input type="text" id="tradeRemark" maxlength="500" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        </div>
+                    </div>
+
+                    <div id="tradeAmountWarning" class="hidden bg-yellow-50 border border-yellow-200 text-yellow-700 px-3 py-2 rounded-lg text-sm">
+                        <i class="fa fa-exclamation-triangle mr-1"></i>金额与（数量 x 价格）不一致，已自动修正
+                    </div>
+
+                    <div id="tradeFormError" class="hidden bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded-lg text-sm"></div>
+
+                    <div class="flex justify-end space-x-3 pt-2">
+                        <button type="button" id="cancelTradeBtn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">取消</button>
+                        <button type="submit" id="saveTradeBtn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 text-sm">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 交易记录删除确认 Modal ========== -->
+    <div id="tradeDeleteModal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
+                <i class="fa fa-exclamation-circle text-danger text-4xl mb-4"></i>
+                <h3 class="text-lg font-bold text-gray-800 mb-2">确认删除</h3>
+                <p id="tradeDeleteMessage" class="text-gray-600 mb-6"></p>
+                <div class="flex justify-center space-x-3">
+                    <button id="cancelTradeDeleteBtn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
+                    <button id="confirmTradeDeleteBtn" class="px-4 py-2 bg-danger text-white rounded-lg hover:bg-red-700">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 添加/编辑用户 Modal ========== -->
     <div id="userModal" class="fixed inset-0 z-50 hidden">
         <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
         <div class="absolute inset-0 flex items-center justify-center p-4">
@@ -122,7 +382,7 @@
         </div>
     </div>
 
-    <!-- 删除确认 Modal -->
+    <!-- ========== 删除用户确认 Modal ========== -->
     <div id="deleteModal" class="fixed inset-0 z-50 hidden">
         <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
         <div class="absolute inset-0 flex items-center justify-center p-4">
@@ -143,13 +403,35 @@
     <script>
     (function() {
         requireAdmin();
-
         document.getElementById('usernameDisplay').textContent = getUsername() || '';
         document.getElementById('logoutBtn').addEventListener('click', logout);
 
+        // ==================== 全局状态 ====================
         let deleteTarget = null;
         let permissionCounter = 0;
+        let tradeDeleteTarget = null;
+        let assetCodesCache = [];
+        let currentTradePage = 0;
+        const tradePageSize = 20;
+        let tradeTotal = 0;
 
+        // ==================== 资产代码缓存 ====================
+        async function loadAssetCodes() {
+            try {
+                const res = await getAssetCodes();
+                if (res.success) {
+                    assetCodesCache = res.data || [];
+                }
+            } catch (e) {
+                console.error('加载资产代码失败:', e);
+            }
+        }
+
+        function getAssetInfo(code) {
+            return assetCodesCache.find(a => a.代码 === code);
+        }
+
+        // ==================== 用户管理 ====================
         function createPermissionRow(data) {
             const id = 'perm_' + (++permissionCounter);
             const div = document.createElement('div');
@@ -170,7 +452,6 @@
             document.getElementById('modalTitle').textContent = title;
             document.getElementById('formError').classList.add('hidden');
             document.getElementById('permissionRows').innerHTML = '';
-
             if (user) {
                 document.getElementById('editUsername').value = user.username;
                 document.getElementById('formUsername').value = user.username;
@@ -184,25 +465,18 @@
                 document.getElementById('formPassword').required = true;
                 document.getElementById('formRole').value = 'user';
             }
-
             document.getElementById('userModal').classList.remove('hidden');
         }
 
-        function hideModal() {
-            document.getElementById('userModal').classList.add('hidden');
-        }
+        function hideModal() { document.getElementById('userModal').classList.add('hidden'); }
 
         async function loadUsers() {
             document.getElementById('loadingState').classList.remove('hidden');
             document.getElementById('userTableContainer').classList.add('hidden');
-
             try {
                 const data = await getUsers();
-                if (data.success) {
-                    renderUsers(data.data || []);
-                } else {
-                    throw new Error(data.message || '加载失败');
-                }
+                if (data.success) { renderUsers(data.data || []); }
+                else { throw new Error(data.message || '加载失败'); }
             } catch (e) {
                 alert('加载用户列表失败: ' + e.message);
             } finally {
@@ -214,27 +488,20 @@
         function renderUsers(users) {
             const tbody = document.getElementById('userTableBody');
             tbody.innerHTML = '';
-
-            if (!users.length) {
-                document.getElementById('emptyState').classList.remove('hidden');
-                return;
-            }
+            if (!users.length) { document.getElementById('emptyState').classList.remove('hidden'); return; }
             document.getElementById('emptyState').classList.add('hidden');
-
             users.forEach(u => {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td class="px-4 py-3 text-sm text-gray-900">${u.username}</td>
-                    <td class="px-4 py-3 text-sm"><span class="px-2 py-1 rounded text-xs ${u.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'}">${u.role === 'admin' ? '管理员' : '普通用户'}</span></td>
-                    <td class="px-4 py-3 text-sm text-gray-500">${u.permissions_count || 0}</td>
-                    <td class="px-4 py-3 text-sm">
+                    <td class="px-3 py-2 text-sm text-gray-900">${u.username}</td>
+                    <td class="px-3 py-2 text-sm"><span class="px-2 py-1 rounded text-xs ${u.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'}">${u.role === 'admin' ? '管理员' : '普通用户'}</span></td>
+                    <td class="px-3 py-2 text-sm">
                         <button class="edit-btn text-primary hover:underline mr-3" data-user="${u.username}" data-role="${u.role}">编辑</button>
                         <button class="delete-btn text-danger hover:underline" data-user="${u.username}">删除</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
-
             tbody.querySelectorAll('.edit-btn').forEach(btn => {
                 btn.addEventListener('click', () => showModal('编辑用户', { username: btn.dataset.user, role: btn.dataset.role }));
             });
@@ -248,11 +515,7 @@
             document.getElementById('deleteMessage').textContent = `确定要删除用户 "${username}" 吗？此操作不可撤销。`;
             document.getElementById('deleteModal').classList.remove('hidden');
         }
-
-        function hideDeleteModal() {
-            document.getElementById('deleteModal').classList.add('hidden');
-            deleteTarget = null;
-        }
+        function hideDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); deleteTarget = null; }
 
         document.getElementById('addUserBtn').addEventListener('click', () => showModal('添加用户'));
         document.getElementById('cancelBtn').addEventListener('click', hideModal);
@@ -265,18 +528,14 @@
             e.preventDefault();
             const errorEl = document.getElementById('formError');
             errorEl.classList.add('hidden');
-
             const editUser = document.getElementById('editUsername').value;
             const username = document.getElementById('formUsername').value.trim();
             const password = document.getElementById('formPassword').value;
             const role = document.getElementById('formRole').value;
-
             if (!editUser && password.length < 8) {
                 errorEl.textContent = '密码长度至少为8位';
-                errorEl.classList.remove('hidden');
-                return;
+                errorEl.classList.remove('hidden'); return;
             }
-
             const permissions = [];
             let hasInvalidCoeff = false;
             document.querySelectorAll('#permissionRows > div').forEach(row => {
@@ -284,38 +543,24 @@
                 const holder = row.querySelector('.perm-holder').value.trim();
                 const coeffVal = row.querySelector('.perm-coeff').value;
                 const coeff = parseFloat(coeffVal);
-                if (isNaN(coeff) || coeff < 0 || coeff > 1) {
-                    hasInvalidCoeff = true;
-                    return;
-                }
-                if (account && holder) {
-                    permissions.push({ account, holder, coefficient: coeff });
-                }
+                if (isNaN(coeff) || coeff < 0 || coeff > 1) { hasInvalidCoeff = true; return; }
+                if (account && holder) { permissions.push({ account, holder, coefficient: coeff }); }
             });
             if (hasInvalidCoeff) {
                 errorEl.textContent = '系数必须在 0 到 1 之间';
-                errorEl.classList.remove('hidden');
-                return;
+                errorEl.classList.remove('hidden'); return;
             }
-
             const payload = { username, role };
             if (password) payload.password = password;
             if (role === 'user') payload.permissions = permissions;
-
             try {
-                if (editUser) {
-                    await updateUser(editUser, payload);
-                } else {
-                    if (!password) {
-                        errorEl.textContent = '请输入密码';
-                        errorEl.classList.remove('hidden');
-                        return;
-                    }
+                if (editUser) { await updateUser(editUser, payload); }
+                else {
+                    if (!password) { errorEl.textContent = '请输入密码'; errorEl.classList.remove('hidden'); return; }
                     payload.password = password;
                     await createUser(payload);
                 }
-                hideModal();
-                loadUsers();
+                hideModal(); loadUsers();
             } catch (e) {
                 errorEl.textContent = e.message || '保存失败';
                 errorEl.classList.remove('hidden');
@@ -325,16 +570,347 @@
         document.getElementById('cancelDeleteBtn').addEventListener('click', hideDeleteModal);
         document.getElementById('confirmDeleteBtn').addEventListener('click', async function() {
             if (!deleteTarget) return;
+            try { await deleteUser(deleteTarget); hideDeleteModal(); loadUsers(); }
+            catch (e) { alert('删除失败: ' + e.message); }
+        });
+
+        // ==================== 交易记录管理 ====================
+
+        const SUBTYPE_MAP = {
+            '配置': ['配置'],
+            '交易': ['普通交易', '新股中签', '新债中签', '短期套利', '股票配债']
+        };
+
+        function updateSubtypeOptions() {
+            const typeSelect = document.getElementById('tradePortfolioType');
+            const subtypeSelect = document.getElementById('tradePortfolioSubtype');
+            const selectedType = typeSelect.value;
+            subtypeSelect.innerHTML = '';
+            if (!selectedType) {
+                subtypeSelect.innerHTML = '<option value="">请先选择投资类型</option>';
+                return;
+            }
+            const options = SUBTYPE_MAP[selectedType] || [];
+            options.forEach(opt => {
+                const option = document.createElement('option');
+                option.value = opt;
+                option.textContent = opt;
+                subtypeSelect.appendChild(option);
+            });
+        }
+
+        function computeTradeAmount() {
+            const qty = parseFloat(document.getElementById('tradeQuantity').value) || 0;
+            const price = parseFloat(document.getElementById('tradePrice').value) || 0;
+            const amountInput = document.getElementById('tradeAmount');
+            const warningEl = document.getElementById('tradeAmountWarning');
+            if (qty > 0 && price > 0) {
+                const computed = parseFloat((qty * price).toFixed(2));
+                const current = parseFloat(amountInput.value) || 0;
+                if (current > 0 && Math.abs(computed - current) > 0.01) {
+                    warningEl.classList.remove('hidden');
+                } else {
+                    warningEl.classList.add('hidden');
+                }
+                amountInput.value = computed;
+            }
+        }
+
+        async function lookupAssetByCode() {
+            const code = document.getElementById('tradeCode').value.trim();
+            if (!code) return;
+            const cached = getAssetInfo(code);
+            if (cached) {
+                document.getElementById('tradeName').value = cached.名称 || '';
+                document.getElementById('tradeCurrency').value = cached.币种 || '';
+                return;
+            }
             try {
-                await deleteUser(deleteTarget);
-                hideDeleteModal();
-                loadUsers();
+                const res = await getAssetCode(code);
+                if (res.success && res.data) {
+                    document.getElementById('tradeName').value = res.data.名称 || '';
+                    document.getElementById('tradeCurrency').value = res.data.币种 || '';
+                } else {
+                    document.getElementById('tradeName').value = '';
+                    document.getElementById('tradeCurrency').value = '';
+                }
             } catch (e) {
-                alert('删除失败: ' + e.message);
+                document.getElementById('tradeName').value = '';
+                document.getElementById('tradeCurrency').value = '';
+            }
+        }
+
+        function showTradeModal(mode, tradeData) {
+            const isEdit = mode === 'edit';
+            document.getElementById('tradeModalTitle').textContent = isEdit ? '编辑交易记录' : '新增交易记录';
+            document.getElementById('tradeFormError').classList.add('hidden');
+            document.getElementById('tradeAmountWarning').classList.add('hidden');
+            document.getElementById('tradeForm').reset();
+
+            if (isEdit && tradeData) {
+                document.getElementById('editTradeId').value = tradeData.id;
+                document.getElementById('tradeAccount').value = tradeData.账户 || '';
+                document.getElementById('tradeHolder').value = tradeData.持有人 || '';
+                document.getElementById('tradeCode').value = tradeData.代码 || '';
+                document.getElementById('tradeName').value = tradeData.名称 || '';
+                document.getElementById('tradeDate').value = formatDateForInput(tradeData.日期);
+                document.getElementById('tradeOperation').value = tradeData.操作 || '';
+                document.getElementById('tradeQuantity').value = tradeData.数量 || '';
+                document.getElementById('tradePrice').value = tradeData.价格 || '';
+                document.getElementById('tradeAmount').value = tradeData.金额 || '';
+                document.getElementById('tradeFee').value = tradeData.手续费 || 0;
+                document.getElementById('tradePortfolioType').value = tradeData.投资类型 || '';
+                updateSubtypeOptions();
+                document.getElementById('tradePortfolioSubtype').value = tradeData.投资子类型 || '';
+                document.getElementById('tradeCurrency').value = tradeData.币种 || '';
+                document.getElementById('tradeRemark').value = tradeData.备注 || '';
+            } else {
+                document.getElementById('editTradeId').value = '';
+                updateSubtypeOptions();
+            }
+            document.getElementById('tradeModal').classList.remove('hidden');
+        }
+
+        function hideTradeModal() { document.getElementById('tradeModal').classList.add('hidden'); }
+
+        function formatDateForInput(dateVal) {
+            if (!dateVal) return '';
+            if (typeof dateVal === 'string') {
+                // Handle YYYY-MM-DD or YYYYMMDD or datetime strings
+                const d = dateVal.replace(/-/g, '');
+                if (d.length === 8) {
+                    return `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`;
+                }
+                return dateVal.split('T')[0];
+            }
+            if (dateVal instanceof Date) {
+                return dateVal.toISOString().split('T')[0];
+            }
+            return '';
+        }
+
+        async function loadTrades() {
+            document.getElementById('tradeLoadingState').classList.remove('hidden');
+            document.getElementById('tradeTableContainer').classList.add('hidden');
+
+            const filters = {
+                account: document.getElementById('filterAccount').value.trim() || undefined,
+                holder: document.getElementById('filterHolder').value.trim() || undefined,
+                code: document.getElementById('filterCode').value.trim() || undefined,
+                operation: document.getElementById('filterOperation').value || undefined,
+                start_date: document.getElementById('filterStartDate').value || undefined,
+                end_date: document.getElementById('filterEndDate').value || undefined,
+                limit: tradePageSize,
+                offset: currentTradePage * tradePageSize
+            };
+
+            try {
+                const res = await listTrades(filters);
+                if (res.success) {
+                    tradeTotal = res.total || 0;
+                    renderTrades(res.data || []);
+                } else {
+                    throw new Error(res.message || '查询失败');
+                }
+            } catch (e) {
+                document.getElementById('tradeTableBody').innerHTML = '';
+                document.getElementById('tradeEmptyState').classList.remove('hidden');
+                document.getElementById('tradePagination').classList.add('hidden');
+                console.error('加载交易记录失败:', e);
+            } finally {
+                document.getElementById('tradeLoadingState').classList.add('hidden');
+                document.getElementById('tradeTableContainer').classList.remove('hidden');
+            }
+        }
+
+        function renderTrades(trades) {
+            const tbody = document.getElementById('tradeTableBody');
+            tbody.innerHTML = '';
+            if (!trades.length) {
+                document.getElementById('tradeEmptyState').classList.remove('hidden');
+                document.getElementById('tradePagination').classList.add('hidden');
+                return;
+            }
+            document.getElementById('tradeEmptyState').classList.add('hidden');
+
+            const opColors = {
+                '买入': 'text-success',
+                '卖出': 'text-danger',
+                '红利再投': 'text-primary',
+                '现金分红': 'text-warning'
+            };
+
+            trades.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-colors';
+                const opClass = opColors[t.操作] || 'text-gray-600';
+                tr.innerHTML = `
+                    <td class="px-3 py-2 text-xs text-gray-500">${t.id || ''}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700 whitespace-nowrap">${formatDateForInput(t.日期)}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700">${escapeHtml(t.账户 || '')}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700">${escapeHtml(t.持有人 || '')}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700 font-mono">${escapeHtml(t.代码 || '')}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700">${escapeHtml(t.名称 || '')}</td>
+                    <td class="px-3 py-2 text-xs ${opClass} font-medium">${t.操作 || ''}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700 text-right">${formatNum(t.数量)}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700 text-right">${formatNum(t.价格)}</td>
+                    <td class="px-3 py-2 text-xs text-gray-700 text-right font-medium">${formatNum(t.金额)}</td>
+                    <td class="px-3 py-2 text-xs text-gray-500 text-right">${formatNum(t.手续费)}</td>
+                    <td class="px-3 py-2 text-xs text-gray-600">${t.投资类型 || ''}</td>
+                    <td class="px-3 py-2 text-xs text-gray-600">${t.投资子类型 || ''}</td>
+                    <td class="px-3 py-2 text-xs text-gray-500">${t.币种 || ''}</td>
+                    <td class="px-3 py-2 text-xs text-center">
+                        <button class="trade-edit-btn text-primary hover:underline mr-2" data-id="${t.id}">编辑</button>
+                        <button class="trade-delete-btn text-danger hover:underline" data-id="${t.id}" data-info="${escapeHtml(t.代码 || '')} ${formatDateForInput(t.日期)}">删除</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            tbody.querySelectorAll('.trade-edit-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    try {
+                        const res = await getTrade(btn.dataset.id);
+                        if (res.success && res.data) {
+                            showTradeModal('edit', res.data);
+                        } else {
+                            alert('获取记录详情失败');
+                        }
+                    } catch (e) { alert('获取记录详情失败: ' + e.message); }
+                });
+            });
+            tbody.querySelectorAll('.trade-delete-btn').forEach(btn => {
+                btn.addEventListener('click', () => showTradeDeleteConfirm(btn.dataset.id, btn.dataset.info));
+            });
+
+            // Pagination
+            const start = currentTradePage * tradePageSize + 1;
+            const end = Math.min((currentTradePage + 1) * tradePageSize, tradeTotal);
+            document.getElementById('tradePaginationInfo').textContent = `显示 ${start}-${end} / 共 ${tradeTotal} 条`;
+            document.getElementById('tradePagination').classList.remove('hidden');
+            document.getElementById('tradePrevPage').disabled = currentTradePage <= 0;
+            document.getElementById('tradeNextPage').disabled = end >= tradeTotal;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function formatNum(val) {
+            if (val === null || val === undefined || val === '') return '';
+            const n = parseFloat(val);
+            if (isNaN(n)) return val;
+            return n.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+        }
+
+        function showTradeDeleteConfirm(id, info) {
+            tradeDeleteTarget = id;
+            document.getElementById('tradeDeleteMessage').textContent = `确定要删除交易记录 "${info}" 吗？此操作不可撤销。`;
+            document.getElementById('tradeDeleteModal').classList.remove('hidden');
+        }
+
+        function hideTradeDeleteModal() {
+            document.getElementById('tradeDeleteModal').classList.add('hidden');
+            tradeDeleteTarget = null;
+        }
+
+        // Event listeners
+        document.getElementById('addTradeBtn').addEventListener('click', () => showTradeModal('create'));
+        document.getElementById('cancelTradeBtn').addEventListener('click', hideTradeModal);
+        document.getElementById('tradePortfolioType').addEventListener('change', updateSubtypeOptions);
+        document.getElementById('tradeQuantity').addEventListener('input', computeTradeAmount);
+        document.getElementById('tradePrice').addEventListener('input', computeTradeAmount);
+        document.getElementById('tradeCode').addEventListener('blur', lookupAssetByCode);
+        document.getElementById('searchTradeBtn').addEventListener('click', () => { currentTradePage = 0; loadTrades(); });
+        document.getElementById('resetTradeFilterBtn').addEventListener('click', () => {
+            document.getElementById('filterAccount').value = '';
+            document.getElementById('filterHolder').value = '';
+            document.getElementById('filterCode').value = '';
+            document.getElementById('filterOperation').value = '';
+            document.getElementById('filterStartDate').value = '';
+            document.getElementById('filterEndDate').value = '';
+            currentTradePage = 0;
+            loadTrades();
+        });
+        document.getElementById('tradePrevPage').addEventListener('click', () => {
+            if (currentTradePage > 0) { currentTradePage--; loadTrades(); }
+        });
+        document.getElementById('tradeNextPage').addEventListener('click', () => {
+            if ((currentTradePage + 1) * tradePageSize < tradeTotal) { currentTradePage++; loadTrades(); }
+        });
+
+        document.getElementById('cancelTradeDeleteBtn').addEventListener('click', hideTradeDeleteModal);
+        document.getElementById('confirmTradeDeleteBtn').addEventListener('click', async function() {
+            if (!tradeDeleteTarget) return;
+            try {
+                await deleteTrade(tradeDeleteTarget);
+                hideTradeDeleteModal();
+                loadTrades();
+            } catch (e) { alert('删除失败: ' + e.message); }
+        });
+
+        document.getElementById('tradeForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const errorEl = document.getElementById('tradeFormError');
+            errorEl.classList.add('hidden');
+
+            const editId = document.getElementById('editTradeId').value;
+            const account = document.getElementById('tradeAccount').value.trim();
+            const holder = document.getElementById('tradeHolder').value.trim();
+            const code = document.getElementById('tradeCode').value.trim();
+            const date = document.getElementById('tradeDate').value;
+            const operation = document.getElementById('tradeOperation').value;
+            const quantity = parseFloat(document.getElementById('tradeQuantity').value);
+            const price = parseFloat(document.getElementById('tradePrice').value);
+            const amount = parseFloat(document.getElementById('tradeAmount').value);
+            const fee = parseFloat(document.getElementById('tradeFee').value) || 0;
+            const portfolioType = document.getElementById('tradePortfolioType').value;
+            const portfolioSubtype = document.getElementById('tradePortfolioSubtype').value;
+            const remark = document.getElementById('tradeRemark').value.trim();
+
+            if (!account || !holder || !code || !date || !operation) {
+                errorEl.textContent = '请填写所有必填字段';
+                errorEl.classList.remove('hidden'); return;
+            }
+            if (isNaN(quantity) || quantity < 0 || isNaN(price) || price < 0) {
+                errorEl.textContent = '数量和价格必须为非负数';
+                errorEl.classList.remove('hidden'); return;
+            }
+            if (!portfolioType || !portfolioSubtype) {
+                errorEl.textContent = '请选择投资类型和投资子类型';
+                errorEl.classList.remove('hidden'); return;
+            }
+
+            const payload = {
+                account, holder, code, date, operation,
+                amount: amount || quantity * price,
+                quantity, price, fee,
+                portfolio_type: portfolioType,
+                portfolio_subtype: portfolioSubtype,
+                remark
+            };
+
+            try {
+                if (editId) {
+                    await updateTrade(editId, payload);
+                } else {
+                    await createTrade(payload);
+                }
+                hideTradeModal();
+                loadTrades();
+            } catch (e) {
+                errorEl.textContent = e.message || '保存失败';
+                errorEl.classList.remove('hidden');
             }
         });
 
+        // ==================== 初始化 ====================
+        loadAssetCodes();
         loadUsers();
+        loadTrades();
     })();
     </script>
 </body>

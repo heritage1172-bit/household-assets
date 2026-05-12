@@ -172,3 +172,40 @@ async function getDailyReturns(params) {
     const response = await apiPost('/api/daily-收益', params);
     return parseResponse(response);
 }
+
+// --- Trade Record endpoints ---
+
+async function getAssetCodes() {
+    const response = await apiGet('/api/admin/asset-codes');
+    return parseResponse(response);
+}
+
+async function getAssetCode(code) {
+    const response = await apiGet(`/api/admin/asset-codes/${encodeURIComponent(code)}`);
+    return parseResponse(response);
+}
+
+async function listTrades(filterData) {
+    const response = await apiPost('/api/admin/trades', filterData);
+    return parseResponse(response);
+}
+
+async function getTrade(tradeId) {
+    const response = await apiGet(`/api/admin/trades/${tradeId}`);
+    return parseResponse(response);
+}
+
+async function createTrade(tradeData) {
+    const response = await apiPost('/api/admin/trades/create', tradeData);
+    return parseResponse(response);
+}
+
+async function updateTrade(tradeId, tradeData) {
+    const response = await apiPut(`/api/admin/trades/${tradeId}`, tradeData);
+    return parseResponse(response);
+}
+
+async function deleteTrade(tradeId) {
+    const response = await apiDelete(`/api/admin/trades/${tradeId}`);
+    return parseResponse(response);
+}

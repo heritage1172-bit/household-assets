@@ -1,7 +1,36 @@
 """FastAPI app factory — slim entry point with middleware and router mounts."""
 
 import logging
+import os
 from typing import Dict, Any
+
+
+# 计算项目根目录（backend/main.py → 项目根目录）
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
+
+
+def _load_dotenv():
+    """自动加载项目根目录的 .env 文件（开发环境便利）。"""
+    env_path = os.path.join(BASE_DIR, ".env")
+    if not os.path.isfile(env_path):
+        return
+    with open(env_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" in line:
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip()
+                # 仅当环境变量尚未设置时才填充，允许外部覆盖
+                if key and key not in os.environ:
+                    os.environ[key] = value
+
+
+# 模块导入前加载 .env，确保 JWT 密钥等配置就绪
+_load_dotenv()
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,7 +39,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 
 from db.connection import get_db_connection
-from routes import auth, investments, admin
+from routes import auth, investments, admin, trades
 from middleware.security import (
     SecurityHeadersMiddleware,
     HTTPSRedirectMiddleware,
@@ -36,16 +65,13 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# 静态文件服务
-app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
-
-# CORS 跨域配置
+# CORS 跨域配置（开发环境放宽限制，允许局域网访问）
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://desertspire.chat", "http://localhost:8080"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
 )
 
 # 安全中间件（CORS 之后，路由之前）
@@ -61,6 +87,7 @@ async def root_redirect():
 app.include_router(auth.router)
 app.include_router(investments.router)
 app.include_router(admin.router)
+app.include_router(trades.router)
 
 
 # ---------------------- 异常处理 ----------------------
@@ -121,10 +148,15 @@ def health_check() -> Dict[str, Any]:
     }
 
 
+# 静态文件服务（使用绝对路径，确保无论从哪个目录启动都能找到）
+# 注意：必须放在所有 API 路由之后，否则 mount("/") 会覆盖 API 路由
+app.mount("/static", StaticFiles(directory=os.path.join(FRONTEND_DIR, "static")), name="static")
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+
+
 # ---------------------- 启动入口 ----------------------
 if __name__ == "__main__":
     import uvicorn
-    import os
 
     host = os.environ.get("API_HOST", "0.0.0.0")
     port = int(os.environ.get("API_PORT", "8000"))
@@ -132,9 +164,9 @@ if __name__ == "__main__":
     workers = int(os.environ.get("API_WORKERS", "2"))
 
     uvicorn.run(
-        "main:app",
+        app,
         host=host,
         port=port,
-        reload=reload,
-        workers=1 if reload else workers
+        reload=False,
+        workers=1
     )

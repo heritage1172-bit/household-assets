@@ -11,6 +11,7 @@ from auth.jwt import (
     get_effective_combinations,
     apply_coefficient_to_record,
 )
+from routes.auth import map_external_role
 from models.schemas import DateParam, FilterParams, AccountParam, DateRangeParam
 
 import logging
@@ -37,20 +38,106 @@ def validate_date_format(date_str: str) -> bool:
         return False
 
 
-def calc_total_income_for_combination(cursor, date: str, account: str, holder: str) -> float:
-    """计算单个账户-持有人组合截至指定日期的综合累计收益"""
+def get_table_name(currency: Optional[str]) -> str:
+    """根据币种选择返回对应的数据表名"""
+    table_map = {
+        '人民币': 'daily_asset_snapshots_rmb',
+        '本币': 'daily_asset_snapshots'
+    }
+    return table_map.get(currency, 'investment_summary')
+
+
+def normalize_field_names(data: list, table_name: str) -> list:
+    """
+    将不同数据表的字段名统一映射为标准字段名
+
+    daily_asset_snapshots_rmb (人民币表) -> 标准字段名
+    daily_asset_snapshots (本币表) -> 标准字段名
+    """
+    if not data:
+        return data
+
+    # 定义字段映射关系
+    # 格式: {'目标标准字段名': ['可能的源字段名1', '可能的源字段名2', ...]}
+    field_mappings = {
+        '计算金额': ['计算金额(人民币)', '计算金额(本币)'],
+        '累计收益': ['累计收益(人民币)', '累计收益(本币)'],
+        '日收益': ['日收益(人民币)', '日收益(本币)'],
+        '年化收益率': ['年化收益率', '年化收益率(本币)'],  # RMB表用的是标准名
+        '净值': ['净值(人民币)', '净值'],
+        '计算净值': ['计算净值(人民币)', '计算净值'],
+    }
+
+    # 获取源数据的第一个样本，分析字段名
+    sample = data[0]
+    source_fields = set(sample.keys())
+
+    # 构建从源字段到标准字段的反向映射
+    # 只映射实际存在于数据中的字段
+    source_to_standard = {}
+    for standard_field, possible_sources in field_mappings.items():
+        for source_field in possible_sources:
+            if source_field in source_fields:
+                source_to_standard[source_field] = standard_field
+                break
+
+    # 如果没有需要映射的字段，直接返回原数据
+    if not source_to_standard:
+        return data
+
+    # 转换数据：将源字段名替换为标准字段名
+    normalized_data = []
+    for row in data:
+        new_row = {}
+        for key, value in row.items():
+            # 如果该字段需要映射，使用标准字段名；否则保留原字段名
+            new_key = source_to_standard.get(key, key)
+            new_row[new_key] = value
+        normalized_data.append(new_row)
+
+    return normalized_data
+
+
+def calc_total_income_for_combination(cursor, date: str, account: str, holder: str, table_name: str = 'investment_summary') -> float:
+    """计算单个账户-持有人组合截至指定日期的综合累计收益
+
+    注意：当使用 daily_asset_snapshots_rmb 表时，该表已经只包含人民币数据，
+    不需要再按币种过滤。当使用其他表时，需要区分人民币和非人民币币种。
+    """
+    # 判断表类型，确定字段名
+    is_rmb_table = table_name == 'daily_asset_snapshots_rmb'
+    if table_name == 'daily_asset_snapshots_rmb':
+        daily_income_field = '日收益(人民币)'
+        cumulative_income_field = '累计收益(人民币)'
+    elif table_name == 'daily_asset_snapshots':
+        daily_income_field = '日收益(本币)'
+        cumulative_income_field = '累计收益(本币)'
+    else:
+        # 默认表（investment_summary）使用标准字段名
+        daily_income_field = '日收益'
+        cumulative_income_field = '累计收益'
+
+    # 对于RMB专用表，查询所有记录（该表只包含RMB数据）
+    # 对于其他表，只查询币种为人民币的记录
+    currency_condition = "" if is_rmb_table else " AND 币种 = '人民币'"
+
     cursor.execute(
-        "SELECT SUM(日收益) AS total_income FROM investment_summary WHERE 日期 <= %s AND 币种 = '人民币' AND 账户 = %s AND 持有人 = %s",
+        f"SELECT SUM(`{daily_income_field}`) AS total_income FROM {table_name} WHERE 日期 <= %s{currency_condition} AND 账户 = %s AND 持有人 = %s",
         (date, account, holder)
     )
     part1 = safe_float(cursor.fetchone()["total_income"])
 
+    # 对于RMB专用表，不需要再查询非人民币币种（表里没有）
+    if is_rmb_table:
+        return part1
+
+    # 以下逻辑只适用于非RMB专用表（需要处理多币种的情况）
     cursor.execute(
-        """SELECT SUM(t.累计收益) as total_income
-           FROM investment_summary AS t
+        f"""SELECT SUM(t.`{cumulative_income_field}`) as total_income
+           FROM {table_name} AS t
            INNER JOIN (
                SELECT 账户, 持有人, 代码, 清仓次数, MAX(日期) as max_date
-               FROM investment_summary
+               FROM {table_name}
                WHERE 日期 <= %s AND 币种 != '人民币' AND 清仓次数 > 0 AND 账户 = %s AND 持有人 = %s
                GROUP BY 账户, 持有人, 代码, 清仓次数
            ) AS latest_dates
@@ -62,11 +149,11 @@ def calc_total_income_for_combination(cursor, date: str, account: str, holder: s
     part2 = safe_float(cursor.fetchone()["total_income"])
 
     cursor.execute(
-        """SELECT SUM(t.累计收益) AS total_income
-           FROM investment_summary AS t
+        f"""SELECT SUM(t.`{cumulative_income_field}`) AS total_income
+           FROM {table_name} AS t
            INNER JOIN (
                SELECT 账户, 持有人, 代码, MAX(日期) as max_date
-               FROM investment_summary
+               FROM {table_name}
                WHERE 日期 <= %s AND 币种 != '人民币' AND 清仓次数 = 0 AND 账户 = %s AND 持有人 = %s
                GROUP BY 账户, 持有人, 代码
            ) AS latest_dates
@@ -80,7 +167,7 @@ def calc_total_income_for_combination(cursor, date: str, account: str, holder: s
 
 
 @router.get("/api/init", summary="初始化数据", description="获取下拉框初始化数据（账户、持有人及最大日期）")
-def get_init_data(request: Request) -> Dict[str, Any]:
+def get_init_data(request: Request, currency: Optional[str] = None) -> Dict[str, Any]:
     """获取系统初始化数据，包括最大日期用于前端默认值"""
     conn = None
     try:
@@ -88,13 +175,14 @@ def get_init_data(request: Request) -> Dict[str, Any]:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
+        table_name = get_table_name(currency)
         perm_where, perm_params = build_permission_where(username)
 
         query_map = {
-            "accounts": "SELECT DISTINCT 账户 FROM investment_summary WHERE 账户 IS NOT NULL" + perm_where,
-            "holders": "SELECT DISTINCT 持有人 FROM investment_summary WHERE 持有人 IS NOT NULL" + perm_where,
-            "names": "SELECT DISTINCT 名称 FROM investment_summary WHERE 名称 IS NOT NULL" + perm_where,
-            "portfolio_types": "SELECT DISTINCT 投资类型 FROM investment_summary WHERE 投资类型 IS NOT NULL" + perm_where
+            "accounts": f"SELECT DISTINCT 账户 FROM {table_name} WHERE 账户 IS NOT NULL" + perm_where,
+            "holders": f"SELECT DISTINCT 持有人 FROM {table_name} WHERE 持有人 IS NOT NULL" + perm_where,
+            "names": f"SELECT DISTINCT 名称 FROM {table_name} WHERE 名称 IS NOT NULL" + perm_where,
+            "portfolio_types": f"SELECT DISTINCT 投资类型 FROM {table_name} WHERE 投资类型 IS NOT NULL" + perm_where
         }
 
         result = {}
@@ -102,16 +190,16 @@ def get_init_data(request: Request) -> Dict[str, Any]:
             cursor.execute(query, perm_params)
             result[key] = [row[list(row.keys())[0]] for row in cursor.fetchall()]
 
-        max_date_query = "SELECT MAX(日期) AS max_date FROM investment_summary WHERE 1=1" + perm_where
+        max_date_query = f"SELECT MAX(日期) AS max_date FROM {table_name} WHERE 1=1" + perm_where
         cursor.execute(max_date_query, perm_params)
         max_date_result = cursor.fetchone()
         result["max_date"] = max_date_result["max_date"] if max_date_result["max_date"] else None
 
         perms = get_user_permissions(username)
-        result["user_role"] = perms["type"]
-        result["user_permissions"] = perms.get("allowed_combinations", [])
+        result["user_role"] = map_external_role(perms.get("role", "member"))
+        result["user_permissions"] = []
 
-        logger.info(f"初始化数据获取成功：用户{username}，最大日期{result['max_date']}")
+        logger.info(f"初始化数据获取成功：用户{username}，最大日期{result['max_date']}，表{table_name}")
         return {
             "success": True,
             "code": 200,
@@ -127,18 +215,19 @@ def get_init_data(request: Request) -> Dict[str, Any]:
 
 @router.get("/api/available-dates", summary="获取所有可用日期",
             description="返回数据库中存在的所有日期，用于前端日期选择器")
-def get_available_dates() -> Dict[str, Any]:
+def get_available_dates(currency: Optional[str] = None) -> Dict[str, Any]:
     """获取数据库中所有存在的日期"""
     conn = None
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        query = "SELECT DISTINCT 日期 FROM investment_summary WHERE 日期 IS NOT NULL ORDER BY 日期 DESC"
+        table_name = get_table_name(currency)
+        query = f"SELECT DISTINCT 日期 FROM {table_name} WHERE 日期 IS NOT NULL ORDER BY 日期 DESC"
         cursor.execute(query)
         dates = [row["日期"] for row in cursor.fetchall()]
 
-        logger.info(f"获取到可用日期 {len(dates)} 个")
+        logger.info(f"获取到可用日期 {len(dates)} 个，表{table_name}")
         return {
             "success": True,
             "code": 200,
@@ -166,6 +255,7 @@ def get_filters_by_date(date_param: DateParam, request: Request) -> Dict[str, An
         cursor = conn.cursor(dictionary=True)
         target_date = date_param.date
 
+        table_name = get_table_name(date_param.currency)
         perm_where, perm_params = build_permission_where(username)
 
         type_where = ""
@@ -175,9 +265,9 @@ def get_filters_by_date(date_param: DateParam, request: Request) -> Dict[str, An
             type_params = [date_param.portfolioType]
 
         query_map = {
-            "accounts": "SELECT DISTINCT 账户 FROM investment_summary WHERE 日期 = %s AND 账户 IS NOT NULL" + type_where + perm_where,
-            "holders": "SELECT DISTINCT 持有人 FROM investment_summary WHERE 日期 = %s AND 持有人 IS NOT NULL" + type_where + perm_where,
-            "names": "SELECT DISTINCT 名称 FROM investment_summary WHERE 日期 = %s AND 名称 IS NOT NULL" + type_where + perm_where
+            "accounts": f"SELECT DISTINCT 账户 FROM {table_name} WHERE 日期 = %s AND 账户 IS NOT NULL" + type_where + perm_where,
+            "holders": f"SELECT DISTINCT 持有人 FROM {table_name} WHERE 日期 = %s AND 持有人 IS NOT NULL" + type_where + perm_where,
+            "names": f"SELECT DISTINCT 名称 FROM {table_name} WHERE 日期 = %s AND 名称 IS NOT NULL" + type_where + perm_where
         }
 
         result = {}
@@ -212,6 +302,7 @@ def get_holders_by_account(param: AccountParam, request: Request) -> Dict[str, A
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
+        table_name = get_table_name(param.currency)
         perm_where, perm_params = build_permission_where(username)
 
         type_where = ""
@@ -220,9 +311,9 @@ def get_holders_by_account(param: AccountParam, request: Request) -> Dict[str, A
             type_where = " AND 投资类型 = %s"
             type_params = [param.portfolioType]
 
-        query = """
+        query = f"""
             SELECT DISTINCT 持有人
-            FROM investment_summary
+            FROM {table_name}
             WHERE 账户 = %s AND 持有人 IS NOT NULL
         """ + type_where + perm_where
         cursor.execute(query, (account,) + tuple(type_params) + tuple(perm_params))
@@ -259,9 +350,10 @@ def get_investment_data(params: FilterParams, request: Request) -> Dict[str, Any
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
+        table_name = get_table_name(params.currency)
         perm_where, perm_params = build_permission_where(username)
 
-        query = "SELECT * FROM investment_summary WHERE 1=1"
+        query = f"SELECT * FROM {table_name} WHERE 1=1"
         query_params = []
 
         if not params.date:
@@ -296,8 +388,20 @@ def get_investment_data(params: FilterParams, request: Request) -> Dict[str, Any
             query += perm_where
             query_params.extend(perm_params)
 
+        logger.info(f"[DEBUG] 查询表: {table_name}, 币种: {params.currency}, SQL: {query[:100]}...")
         cursor.execute(query, query_params)
         data = cursor.fetchall()
+        logger.info(f"[DEBUG] 查询结果: {len(data)} 条记录")
+
+        if data:
+            logger.info(f"[DEBUG] 第一条记录原始字段: {list(data[0].keys())}")
+
+        # 统一字段名映射（处理人民币表和本币表的字段名差异）
+        data = normalize_field_names(data, table_name)
+
+        if data:
+            logger.info(f"[DEBUG] 第一条记录映射后字段: {list(data[0].keys())}")
+            logger.info(f"[DEBUG] 计算金额值: {data[0].get('计算金额')}")
 
         data = [
             {**item, "年化收益率": item.get("年化收益率") or 0}
@@ -318,24 +422,53 @@ def get_investment_data(params: FilterParams, request: Request) -> Dict[str, Any
             for combo in effective_combos:
                 if params.portfolioType:
                     cursor.execute(
-                        "SELECT DISTINCT 投资类型 FROM investment_summary WHERE 账户 = %s AND 持有人 = %s LIMIT 1",
+                        f"SELECT DISTINCT 投资类型 FROM {table_name} WHERE 账户 = %s AND 持有人 = %s LIMIT 1",
                         (combo["account"], combo["holder"])
                     )
                     row = cursor.fetchone()
                     if not row or row["投资类型"] != params.portfolioType:
                         continue
                 combo_income = calc_total_income_for_combination(
-                    cursor, params.date, combo["account"], combo["holder"]
+                    cursor, params.date, combo["account"], combo["holder"], table_name
                 )
                 total_income += combo_income * combo["coefficient"]
         else:
             total_income = calc_total_income_for_combination(
-                cursor, params.date, params.account or "", params.holder or ""
+                cursor, params.date, params.account or "", params.holder or "", table_name
             )
 
         daily_return_rate = 0.0
         if total_amount and (total_amount - daily_profit_sum) != 0:
             daily_return_rate = (daily_profit_sum / (total_amount - daily_profit_sum)) * 100
+
+        # 按币种分组统计（仅本币表需要）
+        currency_stats = {}
+        if table_name == 'daily_asset_snapshots':
+            from collections import defaultdict
+            cstats = defaultdict(lambda: {
+                'total_amount': 0.0,
+                'daily_profit': 0.0,
+                'total_return': 0.0,
+            })
+            for item in data:
+                currency = item.get('币种', '未知')
+                cstats[currency]['total_amount'] += safe_float(item.get('计算金额'))
+                cstats[currency]['daily_profit'] += safe_float(item.get('日收益'))
+                cstats[currency]['total_return'] += safe_float(item.get('累计收益'))
+
+            for currency, vals in cstats.items():
+                c_total = vals['total_amount']
+                c_daily = vals['daily_profit']
+                c_rate = 0.0
+                if c_total > 0 and (c_total - c_daily) != 0:
+                    c_rate = round((c_daily / (c_total - c_daily)) * 100, 2)
+                currency_stats[currency] = {
+                    'total_amount': round(vals['total_amount'], 0),
+                    'daily_profit': round(vals['daily_profit'], 0),
+                    'total_return': round(vals['total_return'], 0),
+                    'total_income': round(vals['total_return'], 0),
+                    'daily_return_rate': c_rate,
+                }
 
         return {
             "success": True,
@@ -348,7 +481,8 @@ def get_investment_data(params: FilterParams, request: Request) -> Dict[str, Any
                 "total_return": round(total_return, 0),
                 "daily_profit_sum": round(daily_profit_sum, 0),
                 "daily_return_rate": round(daily_return_rate, 2),
-                "total_income": round(total_income, 0)
+                "total_income": round(total_income, 0),
+                "currency_stats": currency_stats
             }
         }
 
@@ -369,6 +503,9 @@ def get_daily_收益(params: DateRangeParam, request: Request) -> Dict[str, Any]
 
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
+
+        # 根据币种选择数据表
+        table_name = get_table_name(params.currency)
 
         query_dates = """
             SELECT 日期
@@ -399,13 +536,16 @@ def get_daily_收益(params: DateRangeParam, request: Request) -> Dict[str, Any]
             type_where = " AND 投资类型 = %s"
             type_params = [params.portfolioType]
 
+        # 根据表名确定日收益字段
+        daily_income_field = '日收益(人民币)' if table_name == 'daily_asset_snapshots_rmb' else '日收益'
+
         if perms["type"] == "restricted":
             profit_map = {}
             for combo in perms["allowed_combinations"]:
                 # placeholders are safe: constructed from ["%s"] * len(date_list), date_list comes from DB
                 query_profit = f"""
-                    SELECT 日期, SUM(日收益) AS 收益
-                    FROM investment_summary
+                    SELECT 日期, SUM(`{daily_income_field}`) AS 收益
+                    FROM {table_name}
                     WHERE 日期 IN ({placeholders})
                       AND 账户 = %s AND 持有人 = %s
                     GROUP BY 日期
@@ -419,8 +559,8 @@ def get_daily_收益(params: DateRangeParam, request: Request) -> Dict[str, Any]
         else:
             # placeholders are safe: constructed from ["%s"] * len(date_list), date_list comes from DB
             query_profit = f"""
-                SELECT 日期, SUM(日收益) AS 收益
-                FROM investment_summary
+                SELECT 日期, SUM(`{daily_income_field}`) AS 收益
+                FROM {table_name}
                 WHERE 日期 IN ({placeholders})
                 GROUP BY 日期
                 ORDER BY 日期 ASC

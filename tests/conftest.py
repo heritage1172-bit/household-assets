@@ -7,12 +7,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-# Ensure JWT_SECRET_KEY is set before importing backend modules
 os.environ.setdefault("JWT_SECRET_KEY", "test-jwt-secret-key-for-pytest-only-do-not-use-in-production-2026")
 
 from main import app
 from auth.jwt import create_access_token
-from middleware.security import limiter
 
 
 @pytest.fixture
@@ -29,9 +27,9 @@ def admin_token():
 
 
 @pytest.fixture
-def restricted_token():
-    """Return a valid JWT token for the restricted user 'huxf'."""
-    return create_access_token(subject="huxf", expires_delta=timedelta(hours=1))
+def member_token():
+    """Return a valid JWT token for a non-admin user."""
+    return create_access_token(subject="member_user", expires_delta=timedelta(hours=1))
 
 
 @pytest.fixture
@@ -41,9 +39,9 @@ def auth_headers_admin(admin_token):
 
 
 @pytest.fixture
-def auth_headers_restricted(restricted_token):
-    """Return Authorization headers for restricted user requests."""
-    return {"Authorization": f"Bearer {restricted_token}"}
+def auth_headers_member(member_token):
+    """Return Authorization headers for non-admin requests."""
+    return {"Authorization": f"Bearer {member_token}"}
 
 
 @pytest.fixture
@@ -54,9 +52,11 @@ def mock_db():
         mock_db.fetchall.return_value = [{"账户": "test"}]
     """
     modules_to_patch = [
+        "auth.jwt.get_db_connection",
         "routes.auth.get_db_connection",
         "routes.investments.get_db_connection",
         "routes.admin.get_db_connection",
+        "routes.trades.get_db_connection",
         "main.get_db_connection",
     ]
     mock_conn = MagicMock()
@@ -64,14 +64,23 @@ def mock_db():
     mock_conn.cursor.return_value = mock_cursor
     mock_conn.is_connected.return_value = True
 
-    patches = [patch(m, return_value=mock_conn) for m in modules_to_patch]
-    for p in patches:
-        p.start()
+    # Allow tests to set fetchall return via either return_value or _test_fetchall
+    mock_cursor._test_fetchall = []
+    def mock_fetchall():
+        # If return_value was explicitly set by a test, use it
+        if mock_cursor.fetchall.return_value is not None:
+            return mock_cursor.fetchall.return_value
+        return mock_cursor._test_fetchall
+    mock_cursor.fetchall.side_effect = mock_fetchall
+
+    patches = [patch(module_name, return_value=mock_conn) for module_name in modules_to_patch]
+    for current_patch in patches:
+        current_patch.start()
     try:
         yield mock_cursor
     finally:
-        for p in patches:
-            p.stop()
+        for current_patch in patches:
+            current_patch.stop()
 
 
 @pytest.fixture(autouse=True)
@@ -80,29 +89,7 @@ def disable_rate_limiting():
     original_limiter = app.state.limiter
     from slowapi import Limiter
     from slowapi.util import get_remote_address
+
     app.state.limiter = Limiter(key_func=get_remote_address, enabled=False)
     yield
     app.state.limiter = original_limiter
-
-
-@pytest.fixture(autouse=True)
-def reset_user_permissions():
-    """Reset USER_PERMISSIONS to known state before each test."""
-    from auth.jwt import USER_PERMISSIONS
-    original = dict(USER_PERMISSIONS)
-    # Ensure test users exist
-    USER_PERMISSIONS["damo"] = {
-        "type": "all",
-        "description": "管理员，查看所有数据"
-    }
-    USER_PERMISSIONS["huxf"] = {
-        "type": "restricted",
-        "allowed_combinations": [
-            {"account": "富途证券", "holder": "胡向方", "coefficient": 1.0},
-            {"account": "华宝证券", "holder": "张虹", "coefficient": 0.25}
-        ],
-        "description": "受限用户，只能查看指定组合"
-    }
-    yield
-    USER_PERMISSIONS.clear()
-    USER_PERMISSIONS.update(original)

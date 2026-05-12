@@ -7,7 +7,12 @@ from typing import Dict, Any, List
 from fastapi import APIRouter, HTTPException, Request
 
 from db.connection import get_db_connection
-from auth.jwt import require_admin, get_password_hash, get_user_permissions, USER_PERMISSIONS
+from auth.jwt import (
+    require_admin,
+    get_password_hash,
+    get_user_role_from_db,
+)
+from routes.auth import map_external_role
 from models.schemas import AdminUserCreate, AdminUserUpdate
 
 import logging
@@ -24,18 +29,18 @@ def list_users(request: Request) -> Dict[str, Any]:
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT 账号 FROM access_users ORDER BY 账号")
+        # 使用 users 表
+        cursor.execute("SELECT 用户, 角色 FROM users ORDER BY 用户")
         users = cursor.fetchall()
 
         result = []
         for u in users:
-            username = u["账号"]
-            perms = get_user_permissions(username)
-            perm_count = len(perms.get("allowed_combinations", []))
+            username = u["用户"]
+            role = u.get("角色", "member")
             result.append({
                 "username": username,
-                "role": "admin" if perms.get("type") == "all" else "user",
-                "permissions_count": perm_count
+                "role": map_external_role(role),
+                "permissions_count": 0  # 简化权限模型
             })
 
         return {
@@ -60,38 +65,19 @@ def create_user(user_data: AdminUserCreate, request: Request) -> Dict[str, Any]:
         cursor = conn.cursor(dictionary=True)
 
         # 检查用户名是否已存在
-        cursor.execute("SELECT 账号 FROM access_users WHERE 账号 = %s", (user_data.username,))
+        cursor.execute("SELECT 用户 FROM users WHERE 用户 = %s", (user_data.username,))
         if cursor.fetchone():
             raise HTTPException(status_code=400, detail="用户名已存在")
 
         # 插入用户
         hashed_password = get_password_hash(user_data.password)
+        # 前端传 'user' 时映射到数据库的 'member' 角色
+        db_role = "admin" if user_data.role == "admin" else "member"
         cursor.execute(
-            "INSERT INTO access_users (账号, 密码) VALUES (%s, %s)",
-            (user_data.username, hashed_password)
+            "INSERT INTO users (用户, 密码, 角色) VALUES (%s, %s, %s)",
+            (user_data.username, hashed_password, db_role)
         )
         conn.commit()
-
-        # 更新内存中的权限配置
-        if user_data.role == "admin":
-            USER_PERMISSIONS[user_data.username] = {
-                "type": "all",
-                "description": f"管理员 {user_data.username}"
-            }
-        else:
-            combos = []
-            if user_data.permissions:
-                for p in user_data.permissions:
-                    combos.append({
-                        "account": p.get("account", ""),
-                        "holder": p.get("holder", ""),
-                        "coefficient": float(p.get("coefficient", 1.0))
-                    })
-            USER_PERMISSIONS[user_data.username] = {
-                "type": "restricted",
-                "allowed_combinations": combos,
-                "description": f"用户 {user_data.username}"
-            }
 
         logger.info(f"管理员创建用户成功：{user_data.username}")
         return {
@@ -115,7 +101,7 @@ def update_user(username: str, user_data: AdminUserUpdate, request: Request) -> 
         cursor = conn.cursor(dictionary=True)
 
         # 检查用户是否存在
-        cursor.execute("SELECT 账号 FROM access_users WHERE 账号 = %s", (username,))
+        cursor.execute("SELECT 用户 FROM users WHERE 用户 = %s", (username,))
         if not cursor.fetchone():
             raise HTTPException(status_code=404, detail="用户不存在")
 
@@ -123,32 +109,19 @@ def update_user(username: str, user_data: AdminUserUpdate, request: Request) -> 
         if user_data.password:
             hashed_password = get_password_hash(user_data.password)
             cursor.execute(
-                "UPDATE access_users SET 密码 = %s WHERE 账号 = %s",
+                "UPDATE users SET 密码 = %s WHERE 用户 = %s",
                 (hashed_password, username)
             )
             conn.commit()
 
-        # 更新内存中的权限配置
-        if user_data.role or user_data.permissions is not None:
-            if user_data.role == "admin":
-                USER_PERMISSIONS[username] = {
-                    "type": "all",
-                    "description": f"管理员 {username}"
-                }
-            elif user_data.role == "user" or user_data.permissions is not None:
-                combos = []
-                if user_data.permissions:
-                    for p in user_data.permissions:
-                        combos.append({
-                            "account": p.get("account", ""),
-                            "holder": p.get("holder", ""),
-                            "coefficient": float(p.get("coefficient", 1.0))
-                        })
-                USER_PERMISSIONS[username] = {
-                    "type": "restricted",
-                    "allowed_combinations": combos,
-                    "description": f"用户 {username}"
-                }
+        # 更新角色
+        if user_data.role:
+            db_role = "admin" if user_data.role == "admin" else "member"
+            cursor.execute(
+                "UPDATE users SET 角色 = %s WHERE 用户 = %s",
+                (db_role, username)
+            )
+            conn.commit()
 
         logger.info(f"管理员更新用户成功：{username}")
         return {
@@ -176,16 +149,12 @@ def delete_user(username: str, request: Request) -> Dict[str, Any]:
         cursor = conn.cursor(dictionary=True)
 
         # 检查用户是否存在
-        cursor.execute("SELECT 账号 FROM access_users WHERE 账号 = %s", (username,))
+        cursor.execute("SELECT 用户 FROM users WHERE 用户 = %s", (username,))
         if not cursor.fetchone():
             raise HTTPException(status_code=404, detail="用户不存在")
 
-        cursor.execute("DELETE FROM access_users WHERE 账号 = %s", (username,))
+        cursor.execute("DELETE FROM users WHERE 用户 = %s", (username,))
         conn.commit()
-
-        # 从内存权限中移除
-        if username in USER_PERMISSIONS:
-            del USER_PERMISSIONS[username]
 
         logger.info(f"管理员删除用户成功：{username}")
         return {

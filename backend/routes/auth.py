@@ -28,6 +28,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def map_external_role(role: str) -> str:
+    """Map database role to external API role label.
+
+    'admin' -> 'admin'
+    any other role -> 'user'
+    """
+    return "admin" if role == "admin" else "user"
+
+
 # 速率限制：每IP每分钟最多5次尝试 (D-02)
 @limiter.limit("5/minute")
 @router.post("/api/login", summary="用户登录", description="验证用户名密码，返回JWT令牌")
@@ -38,7 +47,8 @@ def login(login_data: LoginModel, request: Request) -> Dict[str, Any]:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        query = "SELECT 账号, 密码 FROM access_users WHERE 账号 = %s LIMIT 1"
+        # 使用 users 表而不是 access_users
+        query = "SELECT 用户, 密码, 角色 FROM users WHERE 用户 = %s LIMIT 1"
         cursor.execute(query, (login_data.username,))
         user = cursor.fetchone()
 
@@ -52,7 +62,7 @@ def login(login_data: LoginModel, request: Request) -> Dict[str, Any]:
         )
 
         client_ip = request.client.host if hasattr(request, 'client') else '未知'
-        user_perms = get_user_permissions(login_data.username)
+        user_role = user.get("角色", "member")
 
         logger.info(f"用户登录成功：{login_data.username}（IP：{client_ip}）")
         return {
@@ -63,8 +73,8 @@ def login(login_data: LoginModel, request: Request) -> Dict[str, Any]:
                 "token": token,
                 "expires_in": int(access_token_expires.total_seconds()),
                 "username": login_data.username,
-                "role": user_perms["type"],
-                "permissions": user_perms.get("allowed_combinations", [])
+                "role": map_external_role(user_role),
+                "permissions": []
             }
         }
 
@@ -80,14 +90,15 @@ def get_current_user_info(request: Request) -> Dict[str, Any]:
     """获取当前登录用户信息"""
     username = get_current_username(request)
     perms = get_user_permissions(username)
+    user_role = perms.get("role", "member")
     return {
         "success": True,
         "code": 200,
         "message": "获取用户信息成功",
         "data": {
             "username": username,
-            "role": perms["type"],
-            "permissions": perms.get("allowed_combinations", [])
+            "role": map_external_role(user_role),
+            "permissions": []
         }
     }
 
@@ -101,14 +112,16 @@ def register(user_data: LoginModel, request: Request):
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT 账号 FROM access_users WHERE 账号 = %s", (user_data.username,))
+        # 检查用户名是否已存在
+        cursor.execute("SELECT 用户 FROM users WHERE 用户 = %s", (user_data.username,))
         if cursor.fetchone():
             raise HTTPException(status_code=400, detail="用户名已存在")
 
         hashed_password = get_password_hash(user_data.password)
+        # 新用户默认角色为 member
         cursor.execute(
-            "INSERT INTO access_users (账号, 密码) VALUES (%s, %s)",
-            (user_data.username, hashed_password)
+            "INSERT INTO users (用户, 密码, 角色) VALUES (%s, %s, %s)",
+            (user_data.username, hashed_password, "member")
         )
         conn.commit()
 
@@ -137,7 +150,7 @@ async def change_password(password_data: PasswordChangeModel, request: Request) 
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT 账号, 密码 FROM access_users WHERE 账号 = %s LIMIT 1", (username,))
+        cursor.execute("SELECT 用户, 密码 FROM users WHERE 用户 = %s LIMIT 1", (username,))
         user = cursor.fetchone()
 
         if not user:
@@ -156,7 +169,7 @@ async def change_password(password_data: PasswordChangeModel, request: Request) 
         hashed_new_password = pwd_context.hash(password_data.new_password)
 
         cursor.execute(
-            "UPDATE access_users SET 密码 = %s WHERE 账号 = %s",
+            "UPDATE users SET 密码 = %s WHERE 用户 = %s",
             (hashed_new_password, username)
         )
         conn.commit()

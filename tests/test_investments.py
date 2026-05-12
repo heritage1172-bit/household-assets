@@ -1,7 +1,5 @@
 """Tests for investment data endpoints."""
 
-import pytest
-
 
 class TestInitData:
     def test_init_data_admin(self, client, auth_headers_admin, mock_db):
@@ -12,27 +10,39 @@ class TestInitData:
             [{"名称": "腾讯控股"}],
             [{"投资类型": "股票"}],
         ]
+        mock_db.fetchone.side_effect = [
+            {"max_date": "2024-01-15"},
+            {"用户": "damo", "角色": "admin"},
+        ]
+
         resp = client.get("/api/init", headers=auth_headers_admin)
+
         assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is True
-        assert "accounts" in data["data"]
         assert len(data["data"]["accounts"]) == 2
+        assert data["data"]["user_role"] == "admin"
 
-    def test_init_data_restricted(self, client, auth_headers_restricted, mock_db):
-        """Restricted user sees only permitted accounts."""
+    def test_init_data_member_still_sees_all_accounts(self, client, auth_headers_member, mock_db):
+        """Non-admin users still see all investment data under the new role model."""
         mock_db.fetchall.side_effect = [
-            [{"账户": "富途证券"}],
-            [{"持有人": "胡向方"}],
+            [{"账户": "富途证券"}, {"账户": "华宝证券"}],
+            [{"持有人": "胡向方"}, {"持有人": "张虹"}],
             [{"名称": "腾讯控股"}],
             [{"投资类型": "股票"}],
         ]
-        resp = client.get("/api/init", headers=auth_headers_restricted)
+        mock_db.fetchone.side_effect = [
+            {"max_date": "2024-01-15"},
+            {"用户": "member_user", "角色": "member"},
+        ]
+
+        resp = client.get("/api/init", headers=auth_headers_member)
+
         assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is True
-        assert len(data["data"]["accounts"]) == 1
-        assert data["data"]["accounts"][0] == "富途证券"
+        assert len(data["data"]["accounts"]) == 2
+        assert data["data"]["user_role"] == "user"
 
 
 class TestDataQuery:
@@ -41,7 +51,15 @@ class TestDataQuery:
         mock_db.fetchall.return_value = [
             {"日期": "2024-01-15", "账户": "富途证券", "持有人": "胡向方", "代码": "00700", "名称": "腾讯控股", "计算金额": 100000.0}
         ]
+        mock_db.fetchone.side_effect = [
+            {"用户": "damo", "角色": "admin"},  # get_user_role_from_db
+            {"total_income": 0},
+            {"total_income": 0},
+            {"total_income": 0},
+        ]
+
         resp = client.post("/api/data", json={"date": "2024-01-15", "account": "富途证券"}, headers=auth_headers_admin)
+
         assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is True
@@ -62,7 +80,10 @@ class TestStats:
             [{"日期": "2024-01-15"}],
             [{"日期": "2024-01-15", "收益": "1000.0"}],
         ]
+        mock_db.fetchone.return_value = {"用户": "damo", "角色": "admin"}
+
         resp = client.post("/api/daily-收益", json={"start_date": "2024-01-01", "end_date": "2024-01-31"}, headers=auth_headers_admin)
+
         assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is True
@@ -81,7 +102,15 @@ class TestValidation:
     def test_future_date_rejected(self, client, auth_headers_admin, mock_db):
         """Valid format but no data returns empty list (not error)."""
         mock_db.fetchall.return_value = []
+        mock_db.fetchone.side_effect = [
+            {"用户": "damo", "角色": "admin"},  # get_user_role_from_db
+            {"total_income": 0},
+            {"total_income": 0},
+            {"total_income": 0},
+        ]
+
         resp = client.post("/api/data", json={"date": "2099-01-01"}, headers=auth_headers_admin)
+
         assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is True
