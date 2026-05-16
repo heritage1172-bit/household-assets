@@ -42,6 +42,77 @@ class TestListUsers:
         assert resp.json()["success"] is False
 
 
+class TestAdminTrades:
+    def test_list_trades_queries_asset_transactions(self, client, auth_headers_admin, mock_db):
+        """Admin trades list should query asset_transactions for rows and totals."""
+        mock_db.fetchone.side_effect = [
+            {"用户": "damo", "角色": "admin"},
+            {"total": 1},
+        ]
+        mock_db.fetchall.return_value = [
+            {"id": 1, "账户": "household", "持有人": "damo"},
+        ]
+
+        resp = client.post(
+            "/api/admin/trades",
+            json={"limit": 10, "offset": 0},
+            headers=auth_headers_admin,
+        )
+
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["success"] is True
+        assert payload["total"] == 1
+        execute_sql = [call.args[0] for call in mock_db.execute.call_args_list]
+        assert any("SELECT * FROM asset_transactions WHERE 1=1" in sql for sql in execute_sql)
+        assert any("SELECT COUNT(*) as total FROM asset_transactions WHERE 1=1" in sql for sql in execute_sql)
+        assert all("investment_records" not in sql for sql in execute_sql)
+
+    def test_create_trade_inserts_asset_transactions_defaults(self, client, auth_headers_admin, mock_db):
+        """Admin trade create should insert into asset_transactions with required defaults."""
+        mock_db.fetchone.side_effect = [
+            {"角色": "admin"},
+            {"名称": "腾讯控股", "币种": "港币"},
+        ]
+        mock_db.lastrowid = 99
+
+        resp = client.post(
+            "/api/admin/trades/create",
+            json={
+                "account": "household",
+                "holder": "damo",
+                "code": "0700.HK",
+                "date": "2026-05-16",
+                "operation": "买入",
+                "amount": 50000.0,
+                "quantity": 100.0,
+                "price": 500.0,
+                "fee": 10.0,
+                "portfolio_type": "交易",
+                "portfolio_subtype": "港股",
+                "remark": "test",
+            },
+            headers=auth_headers_admin,
+        )
+
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["success"] is True
+        assert payload["data"]["id"] == 99
+
+        insert_call = next(
+            call for call in mock_db.execute.call_args_list
+            if "INSERT INTO asset_transactions" in call.args[0]
+        )
+        insert_sql, insert_params = insert_call.args
+        assert "INSERT INTO asset_transactions" in insert_sql
+        assert "investment_records" not in insert_sql
+        assert 0 in insert_params
+        assert 100.0 in insert_params
+        assert insert_params[6] == 0
+        assert insert_params[7] == 100.0
+
+
 class TestCreateUser:
     def test_create_user_admin(self, client, auth_headers_admin, mock_db):
         """Admin can create a new user."""

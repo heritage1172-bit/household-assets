@@ -1,4 +1,6 @@
-"""Trade record management endpoints — CRUD for investment_records table."""
+"""Trade record management endpoints — CRUD for asset_transactions table."""
+
+TRADE_TABLE = "asset_transactions"
 
 from datetime import datetime
 from typing import Dict, Any, Optional
@@ -79,7 +81,7 @@ def list_trades(filter_data: TradeRecordFilter, request: Request) -> Dict[str, A
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        query = "SELECT * FROM investment_records WHERE 1=1"
+        query = f"SELECT * FROM {TRADE_TABLE} WHERE 1=1"
         params = []
 
         if filter_data.account:
@@ -116,7 +118,7 @@ def list_trades(filter_data: TradeRecordFilter, request: Request) -> Dict[str, A
         trades = cursor.fetchall()
 
         # 获取总数
-        count_query = "SELECT COUNT(*) as total FROM investment_records WHERE 1=1"
+        count_query = f"SELECT COUNT(*) as total FROM {TRADE_TABLE} WHERE 1=1"
         count_params = []
         if filter_data.account:
             count_query += " AND 账户 = %s"
@@ -162,7 +164,7 @@ def get_trade(trade_id: int, request: Request) -> Dict[str, Any]:
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM investment_records WHERE id = %s", (trade_id,))
+        cursor.execute(f"SELECT * FROM {TRADE_TABLE} WHERE id = %s", (trade_id,))
         trade = cursor.fetchone()
         if not trade:
             raise HTTPException(status_code=404, detail="交易记录不存在")
@@ -204,13 +206,13 @@ def create_trade(trade_data: TradeRecordCreate, request: Request) -> Dict[str, A
             trade_data.amount = computed_amount
 
         cursor.execute(
-            """INSERT INTO investment_records
-               (账户, 持有人, 代码, 名称, 日期, 操作, 金额, 数量, 价格, 手续费,
+            f"""INSERT INTO {TRADE_TABLE}
+               (账户, 持有人, 代码, 名称, 日期, 操作, 清仓次数, 持仓数量, 金额, 数量, 价格, 手续费,
                 投资类型, 投资子类型, 币种, 备注)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             (trade_data.account, trade_data.holder, trade_data.code, name,
-             trade_data.date, trade_data.operation, trade_data.amount,
-             trade_data.quantity, trade_data.price, trade_data.fee,
+             trade_data.date, trade_data.operation, 0, trade_data.quantity,
+             trade_data.amount, trade_data.quantity, trade_data.price, trade_data.fee,
              trade_data.portfolio_type, trade_data.portfolio_subtype,
              currency, trade_data.remark or '')
         )
@@ -241,7 +243,7 @@ def update_trade(trade_id: int, trade_data: TradeRecordUpdate, request: Request)
         cursor = conn.cursor(dictionary=True)
 
         # 检查记录是否存在
-        cursor.execute("SELECT id FROM investment_records WHERE id = %s", (trade_id,))
+        cursor.execute(f"SELECT id FROM {TRADE_TABLE} WHERE id = %s", (trade_id,))
         if not cursor.fetchone():
             raise HTTPException(status_code=404, detail="交易记录不存在")
 
@@ -278,6 +280,8 @@ def update_trade(trade_id: int, trade_data: TradeRecordUpdate, request: Request)
         if trade_data.quantity is not None:
             update_fields.append("数量 = %s")
             params.append(trade_data.quantity)
+            update_fields.append("持仓数量 = %s")
+            params.append(trade_data.quantity)
         if trade_data.price is not None:
             update_fields.append("价格 = %s")
             params.append(trade_data.price)
@@ -309,7 +313,7 @@ def update_trade(trade_id: int, trade_data: TradeRecordUpdate, request: Request)
             raise HTTPException(status_code=400, detail="没有提供任何更新字段")
 
         params.append(trade_id)
-        query = f"UPDATE investment_records SET {', '.join(update_fields)} WHERE id = %s"
+        query = f"UPDATE {TRADE_TABLE} SET {', '.join(update_fields)} WHERE id = %s"
         cursor.execute(query, params)
         conn.commit()
 
@@ -335,11 +339,11 @@ def delete_trade(trade_id: int, request: Request) -> Dict[str, Any]:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT id FROM investment_records WHERE id = %s", (trade_id,))
+        cursor.execute(f"SELECT id FROM {TRADE_TABLE} WHERE id = %s", (trade_id,))
         if not cursor.fetchone():
             raise HTTPException(status_code=404, detail="交易记录不存在")
 
-        cursor.execute("DELETE FROM investment_records WHERE id = %s", (trade_id,))
+        cursor.execute(f"DELETE FROM {TRADE_TABLE} WHERE id = %s", (trade_id,))
         conn.commit()
 
         logger.info(f"删除交易记录成功: id={trade_id}")
