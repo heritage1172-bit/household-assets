@@ -181,8 +181,125 @@ def get_detail_code_name_map(
     return [{"code": row["代码"], "name": row["名称"]} for row in cursor.fetchall()]
 
 
+DETAIL_SORT_COLUMNS = {
+    "日期": {"daily_asset_snapshots_rmb": "日期", "daily_asset_snapshots": "日期"},
+    "账户": {"daily_asset_snapshots_rmb": "账户", "daily_asset_snapshots": "账户"},
+    "持有人": {"daily_asset_snapshots_rmb": "持有人", "daily_asset_snapshots": "持有人"},
+    "代码": {"daily_asset_snapshots_rmb": "代码", "daily_asset_snapshots": "代码"},
+    "名称": {"daily_asset_snapshots_rmb": "名称", "daily_asset_snapshots": "名称"},
+    "投资类型": {"daily_asset_snapshots_rmb": "投资类型", "daily_asset_snapshots": "投资类型"},
+    "投资子类型": {"daily_asset_snapshots_rmb": "投资子类型", "daily_asset_snapshots": "投资子类型"},
+    "清仓次数": {"daily_asset_snapshots_rmb": "清仓次数", "daily_asset_snapshots": "清仓次数"},
+    "年化收益率": {"daily_asset_snapshots_rmb": "年化收益率", "daily_asset_snapshots": "年化收益率(本币)"},
+    "累计收益": {"daily_asset_snapshots_rmb": "累计收益(人民币)", "daily_asset_snapshots": "累计收益(本币)"},
+    "日收益": {"daily_asset_snapshots_rmb": "日收益(人民币)", "daily_asset_snapshots": "日收益(本币)"},
+    "计算金额": {"daily_asset_snapshots_rmb": "计算金额(人民币)", "daily_asset_snapshots": "计算金额(本币)"},
+    "币种": {"daily_asset_snapshots_rmb": "币种", "daily_asset_snapshots": "币种"},
+}
+
+DETAIL_AGGREGATE_COLUMNS = {
+    "daily_asset_snapshots_rmb": {
+        "amount": "计算金额(人民币)",
+        "return": "累计收益(人民币)",
+        "daily_profit": "日收益(人民币)",
+    },
+    "daily_asset_snapshots": {
+        "amount": "计算金额(本币)",
+        "return": "累计收益(本币)",
+        "daily_profit": "日收益(本币)",
+    },
+}
+
+
+def quote_identifier(identifier: str) -> str:
+    return f"`{identifier.replace('`', '``')}`"
+
+
+def get_detail_order_clause(params: DetailFilterParams, table_name: str) -> str:
+    table_columns = DETAIL_SORT_COLUMNS.get(params.sortField)
+    if not table_columns or table_name not in table_columns:
+        raise HTTPException(status_code=400, detail=f"不支持的排序字段：{params.sortField}")
+
+    direction = params.sortDirection.upper()
+    column_name = table_columns[table_name]
+    return f" ORDER BY {quote_identifier(column_name)} {direction}"
+
+
+def empty_detail_statistics() -> dict:
+    return {
+        "total_records": 0,
+        "total_amount": 0,
+        "total_return": 0,
+        "daily_profit_sum": 0,
+        "daily_return_rate": 0.0,
+        "total_income": 0,
+        "currency_stats": {},
+    }
+
+
+def build_detail_statistics(total_row: Optional[dict], currency_stats: Optional[dict] = None) -> dict:
+    total_records = int(safe_float(total_row.get("total_records") if total_row else 0))
+    total_amount = safe_float(total_row.get("total_amount") if total_row else 0)
+    total_return = safe_float(total_row.get("total_return") if total_row else 0)
+    daily_profit_sum = safe_float(total_row.get("daily_profit_sum") if total_row else 0)
+
+    daily_return_rate = 0.0
+    if total_amount and (total_amount - daily_profit_sum) != 0:
+        daily_return_rate = (daily_profit_sum / (total_amount - daily_profit_sum)) * 100
+
+    return {
+        "total_records": total_records,
+        "total_amount": round(total_amount, 0),
+        "total_return": round(total_return, 0),
+        "daily_profit_sum": round(daily_profit_sum, 0),
+        "daily_return_rate": round(daily_return_rate, 2),
+        "total_income": round(total_return, 0),
+        "currency_stats": currency_stats or {},
+    }
+
+
+def get_detail_statistics(cursor, table_name: str, where_sql: str, params: tuple) -> dict:
+    columns = DETAIL_AGGREGATE_COLUMNS[table_name]
+    query = (
+        "SELECT COUNT(*) AS total_records, "
+        f"COALESCE(SUM({quote_identifier(columns['amount'])}), 0) AS total_amount, "
+        f"COALESCE(SUM({quote_identifier(columns['return'])}), 0) AS total_return, "
+        f"COALESCE(SUM({quote_identifier(columns['daily_profit'])}), 0) AS daily_profit_sum "
+        f"FROM {table_name} WHERE 1=1" + where_sql
+    )
+    cursor.execute(query, params)
+    total_row = cursor.fetchone() or {}
+
+    currency_stats = {}
+    if table_name == "daily_asset_snapshots":
+        grouped_query = (
+            "SELECT 币种, "
+            f"COALESCE(SUM({quote_identifier(columns['amount'])}), 0) AS total_amount, "
+            f"COALESCE(SUM({quote_identifier(columns['return'])}), 0) AS total_return, "
+            f"COALESCE(SUM({quote_identifier(columns['daily_profit'])}), 0) AS daily_profit_sum "
+            f"FROM {table_name} WHERE 1=1" + where_sql + " GROUP BY 币种"
+        )
+        cursor.execute(grouped_query, params)
+        for row in cursor.fetchall():
+            stats = build_detail_statistics({
+                "total_records": 0,
+                "total_amount": row.get("total_amount"),
+                "total_return": row.get("total_return"),
+                "daily_profit_sum": row.get("daily_profit_sum"),
+            })
+            currency_stats[row.get("币种", "未知")] = {
+                "total_amount": stats["total_amount"],
+                "daily_profit": stats["daily_profit_sum"],
+                "total_return": stats["total_return"],
+                "total_income": stats["total_income"],
+                "daily_return_rate": stats["daily_return_rate"],
+            }
+
+    return build_detail_statistics(total_row, currency_stats)
+
+
 def calculate_detail_statistics(data: list, table_name: str) -> dict:
-    """计算明细查询统计项。"""
+    """计算明细查询统计项（旧实现，保留用于兼容性）。"""
     total_records = len(data)
     total_amount = sum(safe_float(item.get("计算金额")) for item in data)
     total_return = sum(safe_float(item.get("累计收益")) for item in data)
@@ -492,9 +609,9 @@ def get_detail_filter_options(params: DetailFilterParams, request: Request) -> D
 
 
 @router.post("/api/detail-data", summary="历史快照明细查询",
-             description="根据筛选条件查询全部历史快照明细数据")
+             description="根据筛选条件分页查询历史快照明细数据，返回当前页数据和全量统计")
 def get_detail_data(params: DetailFilterParams, request: Request) -> Dict[str, Any]:
-    """查询历史快照明细，不限制日期。"""
+    """查询历史快照明细，返回当前页数据和全量统计。"""
     conn = None
     try:
         username = get_current_username(request)
@@ -504,9 +621,15 @@ def get_detail_data(params: DetailFilterParams, request: Request) -> Dict[str, A
         table_name = get_table_name(normalize_detail_currency(params.currency))
         filter_where, query_params = build_detail_filter_where(params)
         perm_where, perm_params = build_permission_where(username)
-        query = f"SELECT * FROM {table_name} WHERE 1=1" + filter_where + perm_where + " ORDER BY 日期 DESC"
+        where_sql = filter_where + perm_where
+        all_params = tuple(query_params) + tuple(perm_params)
+        order_clause = get_detail_order_clause(params, table_name)
 
-        cursor.execute(query, tuple(query_params) + tuple(perm_params))
+        statistics = get_detail_statistics(cursor, table_name, where_sql, all_params)
+        offset = (params.page - 1) * params.pageSize
+        query = f"SELECT * FROM {table_name} WHERE 1=1" + where_sql + order_clause + " LIMIT %s OFFSET %s"
+
+        cursor.execute(query, all_params + (params.pageSize, offset))
         data = cursor.fetchall()
         data = normalize_field_names(data, table_name)
         data = [
@@ -514,13 +637,20 @@ def get_detail_data(params: DetailFilterParams, request: Request) -> Dict[str, A
             for item in data
         ]
 
-        statistics = calculate_detail_statistics(data, table_name)
+        total_records = statistics["total_records"]
+        total_pages = (total_records + params.pageSize - 1) // params.pageSize if total_records else 0
         return {
             "success": True,
             "code": 200,
-            "message": f"查询成功，共{statistics['total_records']}条记录",
+            "message": f"查询成功，共{total_records}条记录",
             "data": data,
             "statistics": statistics,
+            "pagination": {
+                "page": params.page,
+                "pageSize": params.pageSize,
+                "totalRecords": total_records,
+                "totalPages": total_pages,
+            },
         }
 
     finally:

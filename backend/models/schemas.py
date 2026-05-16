@@ -59,6 +59,10 @@ class DetailFilterParams(BaseModel):
     portfolioType: Optional[str] = Field(None, max_length=50)
     portfolioSubtype: Optional[str] = Field(None, max_length=50)
     currency: Optional[str] = Field(None, max_length=50)
+    page: int = Field(1, ge=1)
+    pageSize: int = Field(100, ge=1, le=500)
+    sortField: str = Field("日期", max_length=50)
+    sortDirection: str = Field("desc", pattern=r"^(asc|desc)$")
 
 
 class AccountParam(BaseModel):

@@ -235,24 +235,34 @@ class TestDashboardFrontend(unittest.TestCase):
         self.assertIn("detailCodeFilter.value = ''", html)
         self.assertIn("detailNameFilter.value = ''", html)
 
-    def test_detail_query_renders_sorts_and_resets_results(self):
+    def test_detail_query_sends_pagination_and_server_sort_parameters(self):
         html = DASHBOARD_HTML.read_text(encoding="utf-8")
 
-        for function_name in [
-            "function updateDetailTable(data)",
-            "function updateDetailSortRuleForField(field)",
-            "function updateDetailSortIndicators()",
-            "function applyDetailSorting(data)",
-            "function sortAndDisplayDetailData()",
-            "function setupDetailTableSorting()",
-            "async function resetDetailFilters()",
-        ]:
-            self.assertIn(function_name, html)
+        self.assertIn("const DETAIL_DEFAULT_PAGE_SIZE = 100;", html)
+        self.assertIn("let detailCurrentPage = 1;", html)
+        self.assertIn("let detailTotalPages = 0;", html)
+        self.assertIn("filters.page = detailCurrentPage;", html)
+        self.assertIn("filters.pageSize = DETAIL_DEFAULT_PAGE_SIZE;", html)
+        self.assertIn("filters.sortField = detailCurrentSortRule.field;", html)
+        self.assertIn("filters.sortDirection = detailCurrentSortRule.direction;", html)
 
-        self.assertIn("detailCurrentFilteredData = applyDetailSorting(result.data || []);", html)
-        self.assertIn("updateStatistics(window.detailCurrentStats || {}, 'detail_', detailCurrentCurrency);", html)
-        self.assertIn("detailCurrentSortRule = { ...DETAIL_DEFAULT_SORT_RULE };", html)
-        self.assertIn("#detail-query-page .detail-sortable-header", html)
+    def test_detail_query_renders_pagination_controls(self):
+        html = DASHBOARD_HTML.read_text(encoding="utf-8")
+
+        self.assertIn('id="detailPrevPageBtn"', html)
+        self.assertIn('id="detailNextPageBtn"', html)
+        self.assertIn('id="detailPageInfo"', html)
+        self.assertIn("function updateDetailPagination(pagination)", html)
+        self.assertIn("detailPrevPageBtn?.addEventListener('click'", html)
+        self.assertIn("detailNextPageBtn?.addEventListener('click'", html)
+
+    def test_detail_header_sort_requests_server_page(self):
+        html = DASHBOARD_HTML.read_text(encoding="utf-8")
+
+        self.assertIn("async function sortAndDisplayDetailData()", html)
+        self.assertIn("detailCurrentPage = 1;", html)
+        self.assertIn("await searchDetailData();", html)
+        self.assertNotIn("detailCurrentFilteredData = applyDetailSorting(detailCurrentFilteredData);", html)
 
     def test_enter_key_routes_to_visible_query_page(self):
         html = DASHBOARD_HTML.read_text(encoding="utf-8")

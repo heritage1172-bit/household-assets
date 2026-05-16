@@ -617,7 +617,7 @@
                             <i class="fa fa-table text-primary mr-3"></i>明细查询
                         </h2>
                         <div class="flex items-center space-x-4">
-                            <p class="text-sm text-gray-500">共 <span id="detailTableCount" class="font-medium">0</span> 条记录</p>
+                            <p class="text-sm text-gray-500">本页 <span id="detailTableCount" class="font-medium">0</span> 条 / 共 <span id="detailTotalCount" class="font-medium">0</span> 条</p>
                         </div>
                     </div>
 
@@ -711,6 +711,12 @@
                         </table>
                     </div>
 
+                    <div id="detailPaginationControls" class="flex justify-between items-center mt-6 hidden">
+                        <button id="detailPrevPageBtn" class="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed">上一页</button>
+                        <span id="detailPageInfo" class="text-sm text-gray-600">第 0 / 0 页</span>
+                        <button id="detailNextPageBtn" class="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed">下一页</button>
+                    </div>
+
                     <div id="detailEmptyState" class="py-12 text-center hidden">
                         <div class="bg-gray-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
                             <i class="fa fa-search text-gray-400 text-3xl"></i>
@@ -753,7 +759,11 @@
         let eventsInitialized = false;
         let detailEventsInitialized = false;
         const DETAIL_DEFAULT_SORT_RULE = { field: '日期', direction: 'desc' };
+        const DETAIL_DEFAULT_PAGE_SIZE = 100;
         let detailCurrentSortRule = { ...DETAIL_DEFAULT_SORT_RULE };
+        let detailCurrentPage = 1;
+        let detailTotalPages = 0;
+        let detailTotalRecords = 0;
 
         // 页面加载时优先校验登录状态（核心逻辑）
         document.addEventListener('DOMContentLoaded', async function () {
@@ -1191,11 +1201,27 @@
             });
 
             if (detailSearchBtn) {
-                detailSearchBtn.addEventListener('click', searchDetailData);
+                detailSearchBtn.addEventListener('click', async function () {
+                    detailCurrentPage = 1;
+                    await searchDetailData();
+                });
             }
             if (detailResetBtn) {
                 detailResetBtn.addEventListener('click', resetDetailFilters);
             }
+
+            const detailPrevPageBtn = document.getElementById('detailPrevPageBtn');
+            const detailNextPageBtn = document.getElementById('detailNextPageBtn');
+            detailPrevPageBtn?.addEventListener('click', async function () {
+                if (detailCurrentPage <= 1) return;
+                detailCurrentPage -= 1;
+                await searchDetailData();
+            });
+            detailNextPageBtn?.addEventListener('click', async function () {
+                if (detailCurrentPage >= detailTotalPages) return;
+                detailCurrentPage += 1;
+                await searchDetailData();
+            });
 
             setupDetailTableSorting();
             updateDetailCurrencyButtonStyle(detailCurrentCurrency);
@@ -1258,6 +1284,11 @@
             if (nameValue) {
                 filters.name = nameValue;
             }
+
+            filters.page = detailCurrentPage;
+            filters.pageSize = DETAIL_DEFAULT_PAGE_SIZE;
+            filters.sortField = detailCurrentSortRule.field;
+            filters.sortDirection = detailCurrentSortRule.direction;
 
             return filters;
         }
@@ -1424,8 +1455,9 @@
                 const result = await parseResponse(response);
 
                 if (result.success) {
-                    detailCurrentFilteredData = applyDetailSorting(result.data || []);
+                    detailCurrentFilteredData = result.data || [];
                     window.detailCurrentStats = result.statistics || {};
+                    updateDetailPagination(result.pagination || {});
                     updateDetailTable(detailCurrentFilteredData);
                     updateStatistics(window.detailCurrentStats, 'detail_', detailCurrentCurrency);
                     hideDetailLoading();
@@ -1583,6 +1615,25 @@
             });
         }
 
+        function updateDetailPagination(pagination) {
+            const normalizedPagination = pagination || {};
+            detailCurrentPage = normalizedPagination.page || detailCurrentPage;
+            detailTotalPages = normalizedPagination.totalPages || 0;
+            detailTotalRecords = normalizedPagination.totalRecords || 0;
+
+            const totalCount = document.getElementById('detailTotalCount');
+            const controls = document.getElementById('detailPaginationControls');
+            const pageInfo = document.getElementById('detailPageInfo');
+            const prevBtn = document.getElementById('detailPrevPageBtn');
+            const nextBtn = document.getElementById('detailNextPageBtn');
+
+            if (totalCount) totalCount.textContent = detailTotalRecords;
+            if (pageInfo) pageInfo.textContent = `第 ${detailTotalPages ? detailCurrentPage : 0} / ${detailTotalPages} 页`;
+            if (controls) controls.classList.toggle('hidden', detailTotalPages <= 1);
+            if (prevBtn) prevBtn.disabled = detailCurrentPage <= 1;
+            if (nextBtn) nextBtn.disabled = detailCurrentPage >= detailTotalPages;
+        }
+
         function updateDetailSortRuleForField(field) {
             if (detailCurrentSortRule.field === field) {
                 detailCurrentSortRule.direction = detailCurrentSortRule.direction === 'desc' ? 'asc' : 'desc';
@@ -1616,25 +1667,22 @@
             return sortedData;
         }
 
-        function sortAndDisplayDetailData() {
-            if (!detailCurrentFilteredData || detailCurrentFilteredData.length === 0) return;
-
-            detailCurrentFilteredData = applyDetailSorting(detailCurrentFilteredData);
-            updateDetailTable(detailCurrentFilteredData);
-            updateStatistics(window.detailCurrentStats || {}, 'detail_', detailCurrentCurrency);
+        async function sortAndDisplayDetailData() {
+            detailCurrentPage = 1;
+            await searchDetailData();
         }
 
         function setupDetailTableSorting() {
             const headers = document.querySelectorAll('#detail-query-page .detail-sortable-header');
 
             headers.forEach(header => {
-                header.addEventListener('click', function () {
+                header.addEventListener('click', async function () {
                     const th = this.closest('.resizable-th');
                     const field = th.dataset.field;
 
                     updateDetailSortRuleForField(field);
                     updateDetailSortIndicators();
-                    sortAndDisplayDetailData();
+                    await sortAndDisplayDetailData();
                 });
             });
 
@@ -1912,11 +1960,17 @@
             updateDetailCurrencyButtonStyle('人民币');
             detailCurrentFilteredData = [];
             window.detailCurrentStats = {};
+            detailCurrentPage = 1;
+            detailTotalPages = 0;
+            detailTotalRecords = 0;
             detailCurrentSortRule = { ...DETAIL_DEFAULT_SORT_RULE };
             updateDetailSortIndicators();
 
             document.getElementById('detailDataTableBody').innerHTML = '';
             document.getElementById('detailTableCount').textContent = '0';
+            document.getElementById('detailTotalCount').textContent = '0';
+            document.getElementById('detailPaginationControls').classList.add('hidden');
+            document.getElementById('detailPageInfo').textContent = '第 0 / 0 页';
             document.getElementById('detailStatisticsSection').classList.add('hidden');
             document.getElementById('detailDataSection').classList.add('hidden');
             document.getElementById('detailEmptyState').classList.add('hidden');
