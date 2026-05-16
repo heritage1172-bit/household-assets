@@ -14,6 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.js"></script>
     <!-- 中文本地化 -->
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/zh.js"></script>
+    <script src="/static/js/auth.js"></script>
     
     <script>
         tailwind.config = {
@@ -109,7 +110,14 @@
             max-height: 600px;
             overflow-y: auto;
         }
-        
+
+        .table-container thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f9fafb;
+        }
+
         .filter-container {
             background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
             border: 1px solid #e2e8f0;
@@ -258,8 +266,11 @@
                     <div class="flex items-center space-x-4">
                         <!-- 功能导航 -->
                         <div class="flex space-x-1 md:space-x-3">
-                            <a href="/dashboard.html" class="nav-link active" data-page="investment-detail">
-                                <i class="fa fa-list-alt mr-1"></i>投资明细
+                            <a href="/dashboard.html" class="nav-link active" data-page="holding-query">
+                                <i class="fa fa-list-alt mr-1"></i>持仓查询
+                            </a>
+                            <a href="/dashboard.html" class="nav-link" data-page="detail-query">
+                                <i class="fa fa-search mr-1"></i>明细查询
                             </a>
                             <a href="/reports.html" class="nav-link">
                                 <i class="fa fa-file-text mr-1"></i>统计分析
@@ -283,8 +294,8 @@
 
         <!-- 页面内容区域 -->
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <!-- 投资明细页面 -->
-            <div id="investment-detail-page" class="page-content">
+            <!-- 持仓查询页面 -->
+            <div id="holding-query-page" class="page-content">
                 <!-- 筛选器区域 -->
                 <div class="filter-container rounded-xl p-4 mb-4 animate-fade-in">
                     <h2 class="text-xl font-semibold text-gray-800 mb-3 flex items-center">
@@ -390,7 +401,6 @@
                             <p id="total_income" class="text-2xl font-bold text-secondary">¥0</p>
                             <div id="total_income_by_currency" class="hidden mt-2 space-y-1"></div>
                         </div>
-                        </div>
                     </div>
                 </div>
 
@@ -398,7 +408,7 @@
                 <div id="dataSection" class="bg-white rounded-xl shadow-lg p-6 hidden">
                     <div class="flex justify-between items-center mb-6">
                         <h2 class="text-xl font-semibold text-gray-800 flex items-center">
-                            <i class="fa fa-table text-primary mr-3"></i>投资明细数据
+                            <i class="fa fa-table text-primary mr-3"></i>持仓明细数据
                         </h2>
                         <div class="flex items-center space-x-4">
                             <!-- 币种切换按钮 -->
@@ -489,7 +499,7 @@
                 </div>
 
                 <!-- 加载状态 -->
-                <div id="loadingState" class="py-12 tex         * t-center hidden">
+                <div id="loadingState" class="py-12 text-center hidden">
                     <div class="loading-spinner mx-auto mb-4"></div>
                     <p class="text-gray-500">正在加载数据...</p>
                 </div>
@@ -506,6 +516,222 @@
                 </div>
             </div>
 
+            <!-- 明细查询页面 -->
+            <div id="detail-query-page" class="page-content hidden">
+                <!-- 筛选器区域 -->
+                <div class="filter-container rounded-xl p-4 mb-4 animate-fade-in">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-3 flex items-center">
+                        <i class="fa fa-filter text-primary mr-3"></i>明细查询
+                    </h2>
+                    <div class="flex flex-col items-center">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-5xl">
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-700">账户</label>
+                                <select id="detailAccountFilter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                                    <option value="">全部账户</option>
+                                </select>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-700">持有人</label>
+                                <select id="detailHolderFilter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                                    <option value="">全部持有人</option>
+                                </select>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-700">投资类型</label>
+                                <select id="detailPortfolioTypeFilter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                                    <option value="">全部类型</option>
+                                </select>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-700">投资子类型</label>
+                                <select id="detailPortfolioSubtypeFilter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                                    <option value="">全部子类型</option>
+                                </select>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-700">代码</label>
+                                <input type="text" id="detailCodeFilter" list="detailCodeList" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200" placeholder="输入或选择代码">
+                                <datalist id="detailCodeList"></datalist>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-700">名称</label>
+                                <input type="text" id="detailNameFilter" list="detailNameList" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200" placeholder="输入或选择名称">
+                                <datalist id="detailNameList"></datalist>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-center items-center mt-4 space-x-4">
+                            <div class="flex bg-gray-100 rounded-lg p-1">
+                                <button id="detailRmbBtn" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-white text-primary shadow-sm" data-currency="人民币">人民币</button>
+                                <button id="detailLocalCurrencyBtn" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-600 hover:text-gray-800" data-currency="本币">本币</button>
+                            </div>
+                            <button id="detailSearchBtn" class="bg-primary text-white px-8 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 hover-lift">
+                                <i class="fa fa-search mr-2"></i>明细查询
+                            </button>
+                            <button id="detailResetBtn" class="bg-gray-500 text-white px-8 py-2 rounded-lg hover:bg-gray-600 transition-colors duration-200">
+                                <i class="fa fa-refresh mr-2"></i>重置筛选
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 统计卡片区域 -->
+                <div id="detailStatisticsSection" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6 mb-8 hidden">
+                    <div class="stat-card rounded-xl p-6 hover-lift">
+                        <p class="text-sm font-medium text-gray-600">总记录数</p>
+                        <p id="detail_total_records" class="text-2xl font-bold text-gray-900">0</p>
+                        <div id="detail_total_records_by_currency" class="hidden mt-2 space-y-1"></div>
+                    </div>
+                    <div class="stat-card rounded-xl p-6 hover-lift">
+                        <p class="text-sm font-medium text-gray-600">计算金额</p>
+                        <p id="detail_total_amount" class="text-2xl font-bold text-success">¥0</p>
+                        <div id="detail_total_amount_by_currency" class="hidden mt-2 space-y-1"></div>
+                    </div>
+                    <div class="stat-card rounded-xl p-6 hover-lift">
+                        <p class="text-sm font-medium text-gray-600">日收益</p>
+                        <p id="detail_daily_profit_sum" class="text-2xl font-bold text-warning">¥0</p>
+                        <div id="detail_daily_profit_sum_by_currency" class="hidden mt-2 space-y-1"></div>
+                    </div>
+                    <div class="stat-card rounded-xl p-6 hover-lift">
+                        <p class="text-sm font-medium text-gray-600">日收益率</p>
+                        <p id="detail_daily_return_rate" class="text-2xl font-bold text-danger">0.00%</p>
+                        <div id="detail_daily_return_rate_by_currency" class="hidden mt-2 space-y-1"></div>
+                    </div>
+                    <div class="stat-card rounded-xl p-6 hover-lift">
+                        <p class="text-sm font-medium text-gray-600">累计收益</p>
+                        <p id="detail_total_return" class="text-2xl font-bold text-accent">¥0</p>
+                        <div id="detail_total_return_by_currency" class="hidden mt-2 space-y-1"></div>
+                    </div>
+                    <div class="stat-card rounded-xl p-6 hover-lift">
+                        <p class="text-sm font-medium text-gray-600">总收益</p>
+                        <p id="detail_total_income" class="text-2xl font-bold text-secondary">¥0</p>
+                        <div id="detail_total_income_by_currency" class="hidden mt-2 space-y-1"></div>
+                    </div>
+                </div>
+
+                <!-- 数据表格区域 -->
+                <div id="detailDataSection" class="bg-white rounded-xl shadow-lg p-6 hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-semibold text-gray-800 flex items-center">
+                            <i class="fa fa-table text-primary mr-3"></i>明细查询
+                        </h2>
+                        <div class="flex items-center space-x-4">
+                            <p class="text-sm text-gray-500">共 <span id="detailTableCount" class="font-medium">0</span> 条记录</p>
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="min-w-full divide-y divide-gray-200 resizable-table">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="日期">
+                                        <div class="detail-sortable-header">
+                                            日期
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="账户">
+                                        <div class="detail-sortable-header">
+                                            账户
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="持有人">
+                                        <div class="detail-sortable-header">
+                                            持有人
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="代码">
+                                        <div class="detail-sortable-header">
+                                            代码
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="名称">
+                                        <div class="detail-sortable-header">
+                                            名称
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="投资类型">
+                                        <div class="detail-sortable-header">
+                                            投资类型
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="投资子类型">
+                                        <div class="detail-sortable-header">
+                                            投资子类型
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="清仓次数">
+                                        <div class="detail-sortable-header">
+                                            清仓次数
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="年化收益率">
+                                        <div class="detail-sortable-header">
+                                            年化收益率
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="累计收益">
+                                        <div class="detail-sortable-header">
+                                            累计收益
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="日收益">
+                                        <div class="detail-sortable-header">
+                                            日收益
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="计算金额">
+                                        <div class="detail-sortable-header">
+                                            计算金额
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                    <th class="resizable-th px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-field="币种">
+                                        <div class="detail-sortable-header">
+                                            币种
+                                            <span class="detail-sort-indicator"></span>
+                                        </div>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="detailDataTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- 数据将通过JavaScript动态填充 -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="detailEmptyState" class="py-12 text-center hidden">
+                        <div class="bg-gray-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fa fa-search text-gray-400 text-3xl"></i>
+                        </div>
+                        <p class="text-gray-500">没有找到匹配的数据</p>
+                    </div>
+                </div>
+
+                <div id="detailLoadingState" class="py-12 text-center hidden">
+                    <div class="loading-spinner mx-auto mb-4"></div>
+                    <p class="text-gray-500">正在加载数据...</p>
+                </div>
+
+                <div id="detailErrorState" class="py-12 text-center hidden">
+                    <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
+                    </div>
+                    <p id="detailErrorMessage" class="text-red-500">加载数据时发生错误</p>
+                </div>
+            </div>
+
         </div>
     </div>
 
@@ -519,8 +745,15 @@
         };
         let allData = []; // 存储所有数据用于排序
         let currentFilteredData = []; // 存储组合类型/账户/持有人筛选后的有效数据
-        let currentSortField = null;
-        let currentSortDirection = 'asc'; // 'asc' 或 'desc'
+        const DEFAULT_SORT_RULE = { field: '日收益', direction: 'desc' };
+        let currentSortRule = getDefaultSortRule();
+        let detailCodeNamePairs = [];
+        let detailCurrentFilteredData = [];
+        let detailCurrentCurrency = '人民币';
+        let eventsInitialized = false;
+        let detailEventsInitialized = false;
+        const DETAIL_DEFAULT_SORT_RULE = { field: '日期', direction: 'desc' };
+        let detailCurrentSortRule = { ...DETAIL_DEFAULT_SORT_RULE };
 
         // 页面加载时优先校验登录状态（核心逻辑）
         document.addEventListener('DOMContentLoaded', async function () {
@@ -624,6 +857,8 @@
 
                     // 绑定事件监听器
                     setupEventListeners();
+                    setupDetailEventListeners();
+                    await refreshDetailFilterOptions();
 
                     hideLoading();
                     console.log('初始化成功，下拉框数据已填充');
@@ -771,7 +1006,11 @@
          * 绑定页面所有交互事件
          */
         function setupEventListeners() {
+            if (eventsInitialized) return;
+            eventsInitialized = true;
             console.log('设置事件监听器...');
+
+            document.getElementById('searchBtn').addEventListener('click', searchData);
 
             // 组合类型筛选变化事件
             document.getElementById('portfolioTypeFilter').addEventListener('change', async function () {
@@ -824,6 +1063,8 @@
             // 初始化默认币种（人民币）
             updateCurrencyButtonStyle('人民币');
             window.currentCurrency = '人民币';
+
+            setupTableSorting();
 
             // 新增：账户筛选变化事件
             document.getElementById('accountFilter').addEventListener('change', async function () {
@@ -890,7 +1131,12 @@
             // 回车键查询
             document.addEventListener('keypress', function (e) {
                 if (e.key === 'Enter') {
-                    searchData();
+                    const detailPage = document.getElementById('detail-query-page');
+                    if (detailPage && !detailPage.classList.contains('hidden')) {
+                        searchDetailData();
+                    } else {
+                        searchData();
+                    }
                 }
             });
 
@@ -898,6 +1144,61 @@
             document.getElementById('resetBtn').addEventListener('click', async function () {
                 await resetFilters(); // 点击时执行重置逻辑
             });
+        }
+
+        function setupDetailEventListeners() {
+            if (detailEventsInitialized) return;
+            detailEventsInitialized = true;
+            const detailCodeFilter = document.getElementById('detailCodeFilter');
+            const detailNameFilter = document.getElementById('detailNameFilter');
+            const detailSearchBtn = document.getElementById('detailSearchBtn');
+            const detailResetBtn = document.getElementById('detailResetBtn');
+            const detailRmbBtn = document.getElementById('detailRmbBtn');
+            const detailLocalCurrencyBtn = document.getElementById('detailLocalCurrencyBtn');
+
+            if (!detailCodeFilter || !detailNameFilter) return;
+
+            ['detailAccountFilter', 'detailHolderFilter', 'detailPortfolioTypeFilter', 'detailPortfolioSubtypeFilter'].forEach(id => {
+                document.getElementById(id)?.addEventListener('change', async function () {
+                    clearDetailCodeNameFilters();
+                    await refreshDetailFilterOptions();
+                });
+            });
+
+            detailCodeFilter.addEventListener('change', handleDetailCodeChange);
+            detailNameFilter.addEventListener('change', handleDetailNameChange);
+            detailCodeFilter.addEventListener('input', clearDetailInputLockIfEmpty);
+            detailNameFilter.addEventListener('input', clearDetailInputLockIfEmpty);
+
+            detailRmbBtn?.addEventListener('click', async function () {
+                if (detailCurrentCurrency === '人民币') return;
+                detailCurrentCurrency = '人民币';
+                updateDetailCurrencyButtonStyle('人民币');
+                await refreshDetailFilterOptions();
+                if (!document.getElementById('detailDataSection').classList.contains('hidden')) {
+                    await searchDetailData();
+                }
+            });
+
+            detailLocalCurrencyBtn?.addEventListener('click', async function () {
+                if (detailCurrentCurrency === '本币') return;
+                detailCurrentCurrency = '本币';
+                updateDetailCurrencyButtonStyle('本币');
+                await refreshDetailFilterOptions();
+                if (!document.getElementById('detailDataSection').classList.contains('hidden')) {
+                    await searchDetailData();
+                }
+            });
+
+            if (detailSearchBtn) {
+                detailSearchBtn.addEventListener('click', searchDetailData);
+            }
+            if (detailResetBtn) {
+                detailResetBtn.addEventListener('click', resetDetailFilters);
+            }
+
+            setupDetailTableSorting();
+            updateDetailCurrencyButtonStyle(detailCurrentCurrency);
         }
 
         // 添加组合类型过滤账户的函数
@@ -924,6 +1225,216 @@
                 // 清空账户和持有人选择
                 document.getElementById('accountFilter').value = '';
                 document.getElementById('holderFilter').value = '';
+            }
+        }
+
+        function clearDetailCodeNameFilters() {
+            const detailCodeFilter = document.getElementById('detailCodeFilter');
+            const detailNameFilter = document.getElementById('detailNameFilter');
+            if (detailCodeFilter) detailCodeFilter.value = '';
+            if (detailNameFilter) detailNameFilter.value = '';
+            setDetailInputLock();
+        }
+
+        function getDetailFilterValues() {
+            const detailAccountFilter = document.getElementById('detailAccountFilter');
+            const detailHolderFilter = document.getElementById('detailHolderFilter');
+            const detailPortfolioTypeFilter = document.getElementById('detailPortfolioTypeFilter');
+            const detailPortfolioSubtypeFilter = document.getElementById('detailPortfolioSubtypeFilter');
+            const detailCodeFilter = document.getElementById('detailCodeFilter');
+            const detailNameFilter = document.getElementById('detailNameFilter');
+            const filters = {
+                account: detailAccountFilter?.value || '',
+                holder: detailHolderFilter?.value || '',
+                portfolioType: detailPortfolioTypeFilter?.value || '',
+                portfolioSubtype: detailPortfolioSubtypeFilter?.value || '',
+                currency: detailCurrentCurrency
+            };
+            const codeValue = detailCodeFilter?.value.trim() || '';
+            const nameValue = detailNameFilter?.value.trim() || '';
+            if (codeValue) {
+                filters.code = codeValue;
+            }
+            if (nameValue) {
+                filters.name = nameValue;
+            }
+
+            return filters;
+        }
+
+        function fillSelectOptions(selectId, values, allLabel) {
+            const select = document.getElementById(selectId);
+            if (!select) return;
+
+            const currentValue = select.value;
+            const normalizedValues = Array.isArray(values) ? values : [];
+            select.innerHTML = '';
+
+            const allOption = document.createElement('option');
+            allOption.value = '';
+            allOption.textContent = allLabel;
+            select.appendChild(allOption);
+
+            normalizedValues.forEach(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = value;
+                select.appendChild(option);
+            });
+
+            select.value = normalizedValues.includes(currentValue) ? currentValue : '';
+        }
+
+        function fillDatalist(listId, values) {
+            const datalist = document.getElementById(listId);
+            if (!datalist) return;
+
+            datalist.innerHTML = '';
+            (Array.isArray(values) ? values : []).forEach(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                datalist.appendChild(option);
+            });
+        }
+
+        function populateDetailFilterOptions(options) {
+            const normalizedOptions = options || {};
+            detailCodeNamePairs = normalizedOptions.code_name_map || [];
+
+            fillSelectOptions('detailAccountFilter', normalizedOptions.accounts || [], '全部账户');
+            fillSelectOptions('detailHolderFilter', normalizedOptions.holders || [], '全部持有人');
+            fillSelectOptions('detailPortfolioTypeFilter', normalizedOptions.portfolio_types || [], '全部类型');
+            fillSelectOptions('detailPortfolioSubtypeFilter', normalizedOptions.portfolio_subtypes || [], '全部子类型');
+            fillDatalist('detailCodeList', [...new Set(detailCodeNamePairs.map(pair => pair.code))]);
+            fillDatalist('detailNameList', [...new Set(detailCodeNamePairs.map(pair => pair.name))]);
+        }
+
+        async function refreshDetailFilterOptions() {
+            try {
+                const response = await fetchWithErrorHandling('/api/detail-filter-options', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(getDetailFilterValues())
+                });
+                const data = await parseResponse(response);
+
+                if (data.success) {
+                    populateDetailFilterOptions(data.data);
+                } else {
+                    showNotification(data.message || '获取明细筛选条件失败', 'error');
+                }
+            } catch (error) {
+                console.error('获取明细筛选条件错误:', error);
+                showNotification('获取明细筛选条件失败，请重试', 'error');
+            }
+        }
+
+        function setDetailInputLock(lockTarget) {
+            const detailCodeFilter = document.getElementById('detailCodeFilter');
+            const detailNameFilter = document.getElementById('detailNameFilter');
+            if (!detailCodeFilter || !detailNameFilter) return;
+
+            detailCodeFilter.disabled = false;
+            detailNameFilter.disabled = false;
+            detailCodeFilter.classList.remove('bg-gray-100');
+            detailNameFilter.classList.remove('bg-gray-100');
+
+            if (lockTarget === 'code') {
+                detailCodeFilter.disabled = true;
+                detailCodeFilter.classList.add('bg-gray-100');
+            } else if (lockTarget === 'name') {
+                detailNameFilter.disabled = true;
+                detailNameFilter.classList.add('bg-gray-100');
+            }
+        }
+
+        function clearDetailInputLockIfEmpty() {
+            const detailCodeFilter = document.getElementById('detailCodeFilter');
+            const detailNameFilter = document.getElementById('detailNameFilter');
+            if (!detailCodeFilter || !detailNameFilter) return;
+
+            if (!detailCodeFilter.value.trim() || !detailNameFilter.value.trim()) {
+                setDetailInputLock();
+            }
+        }
+
+        async function handleDetailCodeChange() {
+            const detailCodeFilter = document.getElementById('detailCodeFilter');
+            const detailNameFilter = document.getElementById('detailNameFilter');
+            if (!detailCodeFilter || !detailNameFilter) return;
+
+            const codeValue = detailCodeFilter.value.trim();
+            if (!codeValue) {
+                detailNameFilter.value = '';
+                setDetailInputLock();
+                await refreshDetailFilterOptions();
+                return;
+            }
+
+            const pair = detailCodeNamePairs.find(item => item.code === codeValue);
+            if (pair) {
+                detailNameFilter.value = pair.name;
+                setDetailInputLock('name');
+            } else {
+                detailNameFilter.value = '';
+                setDetailInputLock();
+            }
+
+            await refreshDetailFilterOptions();
+        }
+
+        async function handleDetailNameChange() {
+            const detailCodeFilter = document.getElementById('detailCodeFilter');
+            const detailNameFilter = document.getElementById('detailNameFilter');
+            if (!detailCodeFilter || !detailNameFilter) return;
+
+            const nameValue = detailNameFilter.value.trim();
+            if (!nameValue) {
+                detailCodeFilter.value = '';
+                setDetailInputLock();
+                await refreshDetailFilterOptions();
+                return;
+            }
+
+            const uniqueCodes = [...new Set(
+                detailCodeNamePairs
+                    .filter(pair => pair.name === nameValue)
+                    .map(pair => pair.code)
+            )];
+
+            if (uniqueCodes.length === 1) {
+                detailCodeFilter.value = uniqueCodes[0];
+                setDetailInputLock('code');
+            } else {
+                detailCodeFilter.value = '';
+                setDetailInputLock();
+            }
+
+            await refreshDetailFilterOptions();
+        }
+
+        async function searchDetailData() {
+            try {
+                showDetailLoading();
+                const response = await fetchWithErrorHandling('/api/detail-data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(getDetailFilterValues())
+                });
+                const result = await parseResponse(response);
+
+                if (result.success) {
+                    detailCurrentFilteredData = applyDetailSorting(result.data || []);
+                    window.detailCurrentStats = result.statistics || {};
+                    updateDetailTable(detailCurrentFilteredData);
+                    updateStatistics(window.detailCurrentStats, 'detail_', detailCurrentCurrency);
+                    hideDetailLoading();
+                } else {
+                    showDetailError(result.message || '明细查询失败');
+                }
+            } catch (error) {
+                console.error('明细查询错误:', error);
+                showDetailError('明细查询失败，请重试');
             }
         }
 
@@ -1005,7 +1516,131 @@
                 tableBody.appendChild(row);
             });
         }
-       
+
+        function formatDetailCellValue(field, value) {
+            const isEmpty = value === undefined || value === null || value === '';
+            if (field === '年化收益率') {
+                return isEmpty ? '0.0%' : `${Number(value).toFixed(1)}%`;
+            }
+            if (['累计收益', '日收益', '计算金额'].includes(field)) {
+                return isEmpty ? '0' : Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+            }
+            return isEmpty ? '-' : value;
+        }
+
+        function updateDetailTable(data) {
+            const tableBody = document.getElementById('detailDataTableBody');
+            const tableCount = document.getElementById('detailTableCount');
+            const emptyState = document.getElementById('detailEmptyState');
+            const dataSection = document.getElementById('detailDataSection');
+            const rows = Array.isArray(data) ? data : [];
+
+            tableBody.innerHTML = '';
+            tableCount.textContent = rows.length;
+            dataSection.classList.remove('hidden');
+
+            if (rows.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            const fields = [
+                '日期',
+                '账户',
+                '持有人',
+                '代码',
+                '名称',
+                '投资类型',
+                '投资子类型',
+                '清仓次数',
+                '年化收益率',
+                '累计收益',
+                '日收益',
+                '计算金额',
+                '币种'
+            ];
+
+            rows.forEach(item => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition-colors duration-150';
+
+                fields.forEach(field => {
+                    const cell = document.createElement('td');
+                    const value = item[field];
+                    cell.className = 'px-4 py-3 whitespace-nowrap text-sm text-gray-900';
+                    cell.textContent = formatDetailCellValue(field, value);
+
+                    if (field === '年化收益率' || ['累计收益', '日收益'].includes(field)) {
+                        const numericValue = Number(value) || 0;
+                        cell.className += numericValue > 0 ? ' text-red-600' : (numericValue < 0 ? ' text-green-600' : '');
+                    }
+
+                    row.appendChild(cell);
+                });
+
+                tableBody.appendChild(row);
+            });
+        }
+
+        function updateDetailSortRuleForField(field) {
+            if (detailCurrentSortRule.field === field) {
+                detailCurrentSortRule.direction = detailCurrentSortRule.direction === 'desc' ? 'asc' : 'desc';
+                return;
+            }
+
+            detailCurrentSortRule = { field, direction: 'desc' };
+        }
+
+        function updateDetailSortIndicators() {
+            document.querySelectorAll('#detail-query-page .detail-sort-indicator').forEach(indicator => {
+                indicator.textContent = '';
+                indicator.classList.remove('active');
+            });
+
+            const indicator = document.querySelector(`#detail-query-page .resizable-th[data-field="${detailCurrentSortRule.field}"] .detail-sort-indicator`);
+            if (!indicator) return;
+
+            indicator.textContent = detailCurrentSortRule.direction === 'asc' ? '↑' : '↓';
+            indicator.classList.add('active');
+        }
+
+        function applyDetailSorting(data) {
+            const sortedData = [...data];
+            sortedData.sort((a, b) => compareSortValues(
+                a[detailCurrentSortRule.field],
+                b[detailCurrentSortRule.field],
+                detailCurrentSortRule.field,
+                detailCurrentSortRule.direction
+            ));
+            return sortedData;
+        }
+
+        function sortAndDisplayDetailData() {
+            if (!detailCurrentFilteredData || detailCurrentFilteredData.length === 0) return;
+
+            detailCurrentFilteredData = applyDetailSorting(detailCurrentFilteredData);
+            updateDetailTable(detailCurrentFilteredData);
+            updateStatistics(window.detailCurrentStats || {}, 'detail_', detailCurrentCurrency);
+        }
+
+        function setupDetailTableSorting() {
+            const headers = document.querySelectorAll('#detail-query-page .detail-sortable-header');
+
+            headers.forEach(header => {
+                header.addEventListener('click', function () {
+                    const th = this.closest('.resizable-th');
+                    const field = th.dataset.field;
+
+                    updateDetailSortRuleForField(field);
+                    updateDetailSortIndicators();
+                    sortAndDisplayDetailData();
+                });
+            });
+
+            updateDetailSortIndicators();
+        }
+
         /**
          * 格式化数字为千分位格式
          * @param {Number} num - 需要格式化的数字
@@ -1025,48 +1660,46 @@
 * @param {Object} stats - 包含统计信息的对象
 */
 
-        function updateStatistics(stats) {
+        function updateStatistics(stats, prefix = '', currency = window.currentCurrency) {
             // 显示统计区域（如果之前隐藏的话）
-            document.getElementById('statisticsSection').classList.remove('hidden');
+            const sectionId = prefix === 'detail_' ? 'detailStatisticsSection' : 'statisticsSection';
+            document.getElementById(sectionId).classList.remove('hidden');
 
-            const isLocalCurrency = window.currentCurrency === '本币';
+            const isLocalCurrency = currency === '本币';
+            const statIds = ['total_amount', 'daily_profit_sum', 'daily_return_rate', 'total_return', 'total_income'];
 
             // 更新总记录数
-            document.getElementById('total_records').textContent = stats.total_records || 0;
+            document.getElementById(`${prefix}total_records`).textContent = stats.total_records || 0;
 
             if (isLocalCurrency) {
                 // 隐藏单一汇总数字
-                document.getElementById('total_amount').classList.add('hidden');
-                document.getElementById('daily_profit_sum').classList.add('hidden');
-                document.getElementById('daily_return_rate').classList.add('hidden');
-                document.getElementById('total_return').classList.add('hidden');
-                document.getElementById('total_income').classList.add('hidden');
+                statIds.forEach(id => {
+                    document.getElementById(`${prefix}${id}`).classList.add('hidden');
+                });
                 // 显示按币种分组
-                renderCurrencyStats('total_amount', stats.currency_stats, 'total_amount', false);
-                renderCurrencyStats('daily_profit_sum', stats.currency_stats, 'daily_profit', false);
-                renderCurrencyStats('daily_return_rate', stats.currency_stats, 'daily_return_rate', true);
-                renderCurrencyStats('total_return', stats.currency_stats, 'total_return', false);
-                renderCurrencyStats('total_income', stats.currency_stats, 'total_income', false);
+                renderCurrencyStats('total_amount', stats.currency_stats, 'total_amount', false, prefix);
+                renderCurrencyStats('daily_profit_sum', stats.currency_stats, 'daily_profit', false, prefix);
+                renderCurrencyStats('daily_return_rate', stats.currency_stats, 'daily_return_rate', true, prefix);
+                renderCurrencyStats('total_return', stats.currency_stats, 'total_return', false, prefix);
+                renderCurrencyStats('total_income', stats.currency_stats, 'total_income', false, prefix);
             } else {
                 // 显示单一汇总数字
-                document.getElementById('total_amount').classList.remove('hidden');
-                document.getElementById('daily_profit_sum').classList.remove('hidden');
-                document.getElementById('daily_return_rate').classList.remove('hidden');
-                document.getElementById('total_return').classList.remove('hidden');
-                document.getElementById('total_income').classList.remove('hidden');
+                statIds.forEach(id => {
+                    document.getElementById(`${prefix}${id}`).classList.remove('hidden');
+                });
                 // 隐藏按币种分组
-                hideCurrencyStats();
+                hideCurrencyStats(prefix);
 
-                document.getElementById('total_amount').textContent = stats.total_amount ? `¥${formatNumber(stats.total_amount, 0)}` : '¥0';
-                document.getElementById('daily_profit_sum').textContent = stats.daily_profit_sum ? `¥${formatNumber(stats.daily_profit_sum, 0)}` : '¥0';
-                document.getElementById('daily_return_rate').textContent = stats.daily_return_rate ? `${stats.daily_return_rate.toFixed(2)}%` : '0.00%';
-                document.getElementById('total_return').textContent = stats.total_return ? `¥${formatNumber(stats.total_return, 0)}` : '¥0';
-                document.getElementById('total_income').textContent = stats.total_income ? `¥${formatNumber(stats.total_income, 0)}` : '¥0';
+                document.getElementById(`${prefix}total_amount`).textContent = stats.total_amount ? `¥${formatNumber(stats.total_amount, 0)}` : '¥0';
+                document.getElementById(`${prefix}daily_profit_sum`).textContent = stats.daily_profit_sum ? `¥${formatNumber(stats.daily_profit_sum, 0)}` : '¥0';
+                document.getElementById(`${prefix}daily_return_rate`).textContent = stats.daily_return_rate ? `${stats.daily_return_rate.toFixed(2)}%` : '0.00%';
+                document.getElementById(`${prefix}total_return`).textContent = stats.total_return ? `¥${formatNumber(stats.total_return, 0)}` : '¥0';
+                document.getElementById(`${prefix}total_income`).textContent = stats.total_income ? `¥${formatNumber(stats.total_income, 0)}` : '¥0';
             }
         }
 
-        function renderCurrencyStats(elementId, currencyStats, field, isPercent) {
-            const container = document.getElementById(`${elementId}_by_currency`);
+        function renderCurrencyStats(elementId, currencyStats, field, isPercent, prefix = '') {
+            const container = document.getElementById(`${prefix}${elementId}_by_currency`);
             if (!container) return;
             container.classList.remove('hidden');
             container.innerHTML = '';
@@ -1080,9 +1713,10 @@
             };
 
             const currencyOrder = ['人民币', '美元', '港币', '港元'];
-            for (const currency of currencyOrder) {
+            const remainingCurrencies = Object.keys(currencyStats).filter(currency => !currencyOrder.includes(currency));
+            [...currencyOrder, ...remainingCurrencies.sort((a, b) => a.localeCompare(b, 'zh-CN'))].forEach(currency => {
                 const values = currencyStats[currency];
-                if (!values) continue;
+                if (!values) return;
                 const symbol = currencySymbols[currency] || '';
                 const value = values[field];
                 const row = document.createElement('div');
@@ -1103,18 +1737,18 @@
                 row.appendChild(label);
                 row.appendChild(amount);
                 container.appendChild(row);
-            }
+            });
         }
 
-        function hideCurrencyStats() {
+        function hideCurrencyStats(prefix = '') {
             ['total_amount', 'daily_profit_sum', 'daily_return_rate', 'total_return', 'total_income'].forEach(id => {
-                const el = document.getElementById(`${id}_by_currency`);
+                const el = document.getElementById(`${prefix}${id}_by_currency`);
                 if (el) el.classList.add('hidden');
             });
         }
         
         // 修改搜索按钮点击事件处理函数，添加组合类型筛选逻辑
-        document.getElementById('searchBtn').addEventListener('click', async function () {
+        async function searchData() {
             const date = document.getElementById('dateFilter').value;
             const account = document.getElementById('accountFilter').value;
             const holder = document.getElementById('holderFilter').value;
@@ -1158,7 +1792,7 @@
                     }
 
                     // 将筛选后的结果赋值给”当前有效数据”
-                    currentFilteredData = filteredData;
+                    currentFilteredData = applyCurrentSorting(filteredData);
                     updateTable(currentFilteredData);
                     const stats = calculateStatistics(currentFilteredData, window.backendStatistics);
                     // 保存到全局变量，供排序时复用
@@ -1166,7 +1800,7 @@
                     updateStatistics(window.currentStats); // 用全局stats更新
                     hideLoading();
                 } else {
-                    showError(data.message || '获取数据失败');
+                    showError(result.message || '获取数据失败');
                 }
             } catch (error) {
                 console.error('搜索错误:', error);
@@ -1223,54 +1857,40 @@
 
                 return stats;
             }
-        });
+        
+        }
 
         /**
          * 重置所有筛选条件
          */
         async function resetFilters() {
-            // 立即隐藏统计汇总区域和数据表格区域，防止任何后续操作将其显示
             document.getElementById('statisticsSection').classList.add('hidden');
             document.getElementById('dataSection').classList.add('hidden');
             document.getElementById('emptyState').classList.add('hidden');
-
-            // 清空当前有效数据
             currentFilteredData = [];
 
-            // 获取最新可用日期
             const latestDate = window.latestAvailableDate || '';
-
-            // 重置币种、投资类型、账户、持有人
             document.getElementById('portfolioTypeFilter').value = '';
             document.getElementById('accountFilter').value = '';
             document.getElementById('holderFilter').value = '';
 
-            // 重置币种为人民币（默认）
             window.currentCurrency = '人民币';
             updateCurrencyButtonStyle('人民币');
 
-            // 日期设为最新可用日期，同步更新 flatpickr 内部状态
             document.getElementById('dateFilter').value = latestDate;
             if (window.datePicker && latestDate) {
                 window.datePicker.setDate(latestDate, false);
             }
 
-            // 根据最新日期加载对应筛选选项
             if (latestDate) {
                 await getFiltersByDate(latestDate, '', '');
             } else {
                 populateDropdowns(originalDropdownData);
             }
 
-            // 重置排序状态
-            currentSortField = null;
-            currentSortDirection = 'asc';
-            document.querySelectorAll('.sort-indicator').forEach(indicator => {
-                indicator.textContent = '';
-                indicator.classList.remove('active');
-            });
+            currentSortRule = getDefaultSortRule();
+            updateSortIndicators();
 
-            // 重置表格和统计数据
             document.getElementById('dataTableBody').innerHTML = '';
             document.getElementById('total_records').textContent = '0';
             document.getElementById('total_amount').textContent = '¥0';
@@ -1279,6 +1899,36 @@
             document.getElementById('tableCount').textContent = '0';
             document.getElementById('daily_return_rate').textContent = '0%';
             document.getElementById('total_income').textContent = '¥0';
+        }
+
+        async function resetDetailFilters() {
+            ['detailAccountFilter', 'detailHolderFilter', 'detailPortfolioTypeFilter', 'detailPortfolioSubtypeFilter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            clearDetailCodeNameFilters();
+
+            detailCurrentCurrency = '人民币';
+            updateDetailCurrencyButtonStyle('人民币');
+            detailCurrentFilteredData = [];
+            window.detailCurrentStats = {};
+            detailCurrentSortRule = { ...DETAIL_DEFAULT_SORT_RULE };
+            updateDetailSortIndicators();
+
+            document.getElementById('detailDataTableBody').innerHTML = '';
+            document.getElementById('detailTableCount').textContent = '0';
+            document.getElementById('detailStatisticsSection').classList.add('hidden');
+            document.getElementById('detailDataSection').classList.add('hidden');
+            document.getElementById('detailEmptyState').classList.add('hidden');
+            document.getElementById('detailLoadingState').classList.add('hidden');
+            document.getElementById('detailErrorState').classList.add('hidden');
+            ['total_records', 'total_amount', 'daily_profit_sum', 'daily_return_rate', 'total_return', 'total_income'].forEach(id => {
+                const el = document.getElementById(`detail_${id}`);
+                if (el) el.textContent = id === 'daily_return_rate' ? '0.00%' : (id === 'total_records' ? '0' : '¥0');
+            });
+            hideCurrencyStats('detail_');
+
+            await refreshDetailFilterOptions();
         }
 
         /**
@@ -1301,27 +1951,50 @@
             }
         }
 
+        function updateDetailCurrencyButtonStyle(currency) {
+            const rmbBtn = document.getElementById('detailRmbBtn');
+            const localCurrencyBtn = document.getElementById('detailLocalCurrencyBtn');
+
+            if (currency === '人民币') {
+                rmbBtn.classList.add('bg-white', 'text-primary', 'shadow-sm');
+                rmbBtn.classList.remove('text-gray-600', 'hover:text-gray-800');
+                localCurrencyBtn.classList.remove('bg-white', 'text-primary', 'shadow-sm');
+                localCurrencyBtn.classList.add('text-gray-600', 'hover:text-gray-800');
+            } else {
+                localCurrencyBtn.classList.add('bg-white', 'text-primary', 'shadow-sm');
+                localCurrencyBtn.classList.remove('text-gray-600', 'hover:text-gray-800');
+                rmbBtn.classList.remove('bg-white', 'text-primary', 'shadow-sm');
+                rmbBtn.classList.add('text-gray-600', 'hover:text-gray-800');
+            }
+        }
+
+        function restoreDropdownValue(selectId, value) {
+            if (!value) return;
+
+            const select = document.getElementById(selectId);
+            if ([...select.options].some(option => option.value === value)) {
+                select.value = value;
+            }
+        }
+
         /**
          * 根据当前币种重新加载数据
          */
         async function reloadDataWithCurrency() {
             const date = document.getElementById('dateFilter').value;
             const portfolioType = document.getElementById('portfolioTypeFilter').value;
+            const currentAccount = document.getElementById('accountFilter').value;
+            const currentHolder = document.getElementById('holderFilter').value;
 
-            // 重置账户和持有人选择
-            document.getElementById('accountFilter').value = '';
-            document.getElementById('holderFilter').value = '';
-
-            // 如果有日期，重新加载筛选选项
             if (date) {
                 await getFiltersByDate(date, portfolioType, window.currentCurrency);
+                restoreDropdownValue('accountFilter', currentAccount);
+                restoreDropdownValue('holderFilter', currentHolder);
             }
 
-            // 如果已有查询结果，自动重新查询
             if (currentFilteredData && currentFilteredData.length > 0) {
-                document.getElementById('searchBtn').click();
+                searchData();
             }
-
         }
 
         /**
@@ -1329,47 +2002,36 @@
          */
         function initializeDatePicker(availableDates) {
             const dateInput = document.getElementById('dateFilter');
-
-            // 转换可用日期为Set，方便查找
             const availableDatesSet = new Set(availableDates);
 
-            // 初始化flatpickr日期选择器，保存实例到全局变量
             const picker = flatpickr(dateInput, {
                 defaultDate: window.latestAvailableDate || undefined,
-                locale: "zh", // 中文显示
+                locale: "zh",
                 dateFormat: "Y-m-d",
-                minDate: availableDates.length ? availableDates[availableDates.length - 1] : null, // 最小日期
-                maxDate: availableDates.length ? availableDates[0] : null, // 最大日期
+                minDate: availableDates.length ? availableDates[availableDates.length - 1] : null,
+                maxDate: availableDates.length ? availableDates[0] : null,
                 disable: [
-                    // 禁用不在可用日期列表中的日期
                     function (date) {
                         const dateStr = formatDate(date);
                         return !availableDatesSet.has(dateStr);
                     }
                 ],
-                // 自定义可选日期样式
                 onDayCreate: function (dObj, dStr, fp, dayElem) {
                     const dateStr = formatDate(dayElem.dateObj);
                     if (availableDatesSet.has(dateStr)) {
-                        // 可选日期添加蓝色背景
                         dayElem.classList.add('bg-primary/20', 'hover:bg-primary/40');
                     } else {
-                        // 不可选日期添加灰色背景和斜线
                         dayElem.classList.add('bg-gray-100', 'line-through', 'text-gray-400');
                     }
                 },
-                // 选择日期后触发
                 onChange: function (selectedDates, dateStr) {
                     if (dateStr) {
-                        getFiltersByDate(dateStr);
+                        getFiltersByDate(dateStr, '', window.currentCurrency);
                     }
                 }
             });
 
-            // 保存实例到全局变量
             window.datePicker = picker;
-
-            // 添加自定义样式
             addDatePickerStyles();
         }
 
@@ -1377,13 +2039,11 @@
          * 添加日期选择器样式
          */
         function addDatePickerStyles() {
-            // 检查样式是否已存在
             if (document.getElementById('datepicker-styles')) return;
 
             const style = document.createElement('style');
             style.id = 'datepicker-styles';
             style.textContent = `
-                            /* 自定义flatpickr样式 */
                             .flatpickr-day.bg-primary\\/20 {
                                 background-color: rgba(30, 64, 175, 0.2);
                             }
@@ -1400,139 +2060,98 @@
                                 background-color: #1e40af !important;
                                 color: white !important;
                             }
-                            .date-hint {
-                                font-size: 0.75rem;
-                                color: #6b7280;
-                                margin-top: 0.25rem;
-                            }
                         `;
             document.head.appendChild(style);
-        }
-
-        /**
-         * 设置表格列宽调整功能
-         */
-        function setupTableResizing() {
-            const table = document.querySelector('.resizable-table');
-            const handles = document.querySelectorAll('.resize-handle');
-
-            handles.forEach(handle => {
-                let startX, startWidth, column;
-
-                handle.addEventListener('mousedown', function (e) {
-                    column = this.parentElement;
-                    startX = e.pageX;
-                    startWidth = column.offsetWidth;
-
-                    // 添加事件监听器
-                    document.addEventListener('mousemove', resize);
-                    document.addEventListener('mouseup', stopResize);
-
-                    // 防止选择文本
-                    e.preventDefault();
-                });
-
-                function resize(e) {
-                    const width = startWidth + (e.pageX - startX);
-                    if (width > 50) { // 最小宽度限制
-                        column.style.width = `${width}px`;
-                        column.style.minWidth = `${width}px`;
-                    }
-                }
-
-                function stopResize() {
-                    // 移除事件监听器
-                    document.removeEventListener('mousemove', resize);
-                    document.removeEventListener('mouseup', stopResize);
-                }
-            });
         }
 
         /**
          * 设置表格排序功能
          */
         function setupTableSorting() {
-            const headers = document.querySelectorAll('.sortable-header');
+            const headers = document.querySelectorAll('#holding-query-page .sortable-header');
 
             headers.forEach(header => {
                 header.addEventListener('click', function () {
                     const th = this.closest('.resizable-th');
                     const field = th.dataset.field;
 
-                    // 更新排序方向
-                    if (currentSortField === field) {
-                        currentSortDirection = currentSortDirection === 'desc' ? 'asc' : 'desc';
-                    } else {
-                        currentSortField = field;
-                        currentSortDirection = 'desc';
-                    }
-
-                    // 更新排序指示器
+                    updateSortRuleForField(field);
                     updateSortIndicators();
-
-                    // 执行排序
-                    sortAndDisplayData(); 
+                    sortAndDisplayData();
                 });
             });
+
+            updateSortIndicators();
+        }
+
+        function getDefaultSortRule() {
+            return { ...DEFAULT_SORT_RULE };
+        }
+
+        function updateSortRuleForField(field) {
+            if (currentSortRule.field === field) {
+                currentSortRule.direction = currentSortRule.direction === 'desc' ? 'asc' : 'desc';
+                return;
+            }
+
+            currentSortRule = { field, direction: 'desc' };
         }
 
         /**
          * 更新排序指示器显示
          */
         function updateSortIndicators() {
-            // 重置所有指示器
             document.querySelectorAll('.sort-indicator').forEach(indicator => {
                 indicator.textContent = '';
                 indicator.classList.remove('active');
             });
 
-            // 设置当前排序字段的指示器
-            if (currentSortField) {
-                const indicator = document.querySelector(`.resizable-th[data-field="${currentSortField}"] .sort-indicator`);
-                indicator.textContent = currentSortDirection === 'asc' ? '↑' : '↓';
-                indicator.classList.add('active');
+            const indicator = document.querySelector(`#holding-query-page .resizable-th[data-field="${currentSortRule.field}"] .sort-indicator`);
+            if (!indicator) return;
+
+            indicator.textContent = currentSortRule.direction === 'asc' ? '↑' : '↓';
+            indicator.classList.add('active');
+        }
+
+        function compareSortValues(valueA, valueB, field, direction) {
+            let result;
+
+            if (typeof valueA === 'number' && typeof valueB === 'number') {
+                result = valueA - valueB;
+            } else if (field === '日期') {
+                result = new Date(valueA) - new Date(valueB);
+            } else {
+                const strA = String(valueA || '').toLowerCase();
+                const strB = String(valueB || '').toLowerCase();
+                result = strA.localeCompare(strB);
             }
+
+            return direction === 'asc' ? result : -result;
+        }
+
+        function applyCurrentSorting(data) {
+            const sortedData = [...data];
+
+            sortedData.sort((a, b) => {
+                return compareSortValues(
+                    a[currentSortRule.field],
+                    b[currentSortRule.field],
+                    currentSortRule.field,
+                    currentSortRule.direction
+                );
+            });
+
+            return sortedData;
         }
 
         /**
          * 排序并显示数据
          */
         function sortAndDisplayData() {
-            // 基于“当前有效数据”排序，而非原始allData
             if (!currentFilteredData || currentFilteredData.length === 0) return;
 
-            // 创建筛选后数据的副本（避免修改原始筛选结果）
-            const sortedData = [...currentFilteredData];
-
-            // 根据当前排序字段和方向排序
-            sortedData.sort((a, b) => {
-                const valueA = a[currentSortField];
-                const valueB = b[currentSortField];
-
-                // 处理不同类型的数据
-                if (typeof valueA === 'number' && typeof valueB === 'number') {
-                    return currentSortDirection === 'asc' ? valueA - valueB : valueB - valueA;
-                }
-                // 日期类型特殊处理
-                else if (currentSortField === '日期') {
-                    const dateA = new Date(valueA);
-                    const dateB = new Date(valueB);
-                    return currentSortDirection === 'asc' ? dateA - dateB : dateB - dateA;
-                }
-                // 字符串类型
-                else {
-                    const strA = String(valueA || '').toLowerCase();
-                    const strB = String(valueB || '').toLowerCase();
-                    return currentSortDirection === 'asc'
-                        ? strA.localeCompare(strB)
-                        : strB.localeCompare(strA);
-                }
-            });
-
-            // 用排序后的结果更新表格和统计
-            updateTable(sortedData);
-            // 2. 统计卡片直接复用全局保存的currentStats（不重新计算）
-            // 确保currentStats已存在，不存在则用默认值
+            currentFilteredData = applyCurrentSorting(currentFilteredData);
+            updateTable(currentFilteredData);
             updateStatistics(window.currentStats || {
                 total_records: 0,
                 total_amount: 0,
@@ -1544,59 +2163,11 @@
         }
 
         /**
-         * 查询投资数据
-         */
-        async function searchData() {
-            try {
-                showLoading();
-                const date = document.getElementById('dateFilter').value;
-                const account = document.getElementById('accountFilter').value;
-                const holder = document.getElementById('holderFilter').value;
-                const portfolioType = document.getElementById('portfolioTypeFilter').value;
-
-                // 构建请求体，包含币种参数
-                const requestBody = { date, account, holder };
-                if (portfolioType) {
-                    requestBody.portfolioType = portfolioType;
-                }
-                // 使用当前币种
-                if (window.currentCurrency) {
-                    requestBody.currency = window.currentCurrency;
-                }
-
-                const response = await fetchWithErrorHandling('/api/data', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(requestBody)
-                });
-
-                const result = await parseResponse(response);
-
-                if (document.getElementById('dataSection')) {
-                    document.getElementById('dataSection').classList.remove('hidden');
-                    // 存储完整数据用于排序
-                    allData = result.data || [];  // 关键：将数据保存到全局变量
-                    updateTable(allData);
-                    updateStatistics(result.statistics || {});
-                    document.getElementById('tableCount').textContent = allData.length;
-                }
-            } catch (error) {
-                console.error('查询错误:', error);
-                alert('数据查询失败，请稍后重试');
-            } finally {
-                hideLoading();
-            }
-        }        
-                
-        /**
          * 带错误处理的fetch请求
          */
         async function fetchWithErrorHandling(url, options = {}) {
             try {
-                // 添加完整URL
                 const fullUrl = apiBaseUrl ? `${apiBaseUrl}${url}` : url;
-
-                // 添加认证token
                 const token = localStorage.getItem('authToken');
                 if (token) {
                     options.headers = {
@@ -1608,12 +2179,10 @@
                 const response = await fetch(fullUrl, options);
 
                 if (!response.ok) {
-                    // 尝试解析错误响应
                     try {
                         const errorData = await response.json();
                         throw new Error(errorData.message || `HTTP错误: ${response.status}`);
                     } catch (e) {
-                        // 如果无法解析JSON，直接抛出状态错误
                         throw new Error(`HTTP错误: ${response.status}`);
                     }
                 }
@@ -1684,11 +2253,22 @@
             document.getElementById('errorState').classList.add('hidden');
         }
 
+        function showDetailLoading() {
+            document.getElementById('detailLoadingState').classList.remove('hidden');
+            document.getElementById('detailDataSection').classList.add('hidden');
+            document.getElementById('detailStatisticsSection').classList.add('hidden');
+            document.getElementById('detailErrorState').classList.add('hidden');
+        }
+
         /**
          * 隐藏加载状态
          */
         function hideLoading() {
             document.getElementById('loadingState').classList.add('hidden');
+        }
+
+        function hideDetailLoading() {
+            document.getElementById('detailLoadingState').classList.add('hidden');
         }
 
         /**
@@ -1698,6 +2278,14 @@
             document.getElementById('errorState').classList.remove('hidden');
             document.getElementById('errorMessage').textContent = message;
             document.getElementById('loadingState').classList.add('hidden');
+        }
+
+        function showDetailError(message) {
+            document.getElementById('detailErrorState').classList.remove('hidden');
+            document.getElementById('detailErrorMessage').textContent = message;
+            document.getElementById('detailLoadingState').classList.add('hidden');
+            document.getElementById('detailDataSection').classList.add('hidden');
+            document.getElementById('detailStatisticsSection').classList.add('hidden');
         }
 
         /**
@@ -1711,11 +2299,9 @@
          * 显示通知
          */
         function showNotification(message, type = 'info') {
-            // 创建通知元素
             const notification = document.createElement('div');
             notification.className = `fixed top-20 right-4 z-50 px-6 py-4 rounded-lg shadow-lg transform transition-all duration-300 translate-x-full`;
 
-            // 根据类型设置样式
             if (type === 'success') {
                 notification.classList.add('bg-green-500', 'text-white');
                 notification.innerHTML = `<i class="fa fa-check-circle mr-2"></i>${message}`;
@@ -1727,34 +2313,20 @@
                 notification.innerHTML = `<i class="fa fa-info-circle mr-2"></i>${message}`;
             }
 
-            // 添加到页面
             document.body.appendChild(notification);
 
-            // 显示通知
             setTimeout(() => {
                 notification.classList.remove('translate-x-full');
             }, 10);
 
-            // 3秒后隐藏
             setTimeout(() => {
                 notification.classList.add('translate-x-full');
-
-                // 完全隐藏后移除元素
                 setTimeout(() => {
                     notification.remove();
                 }, 300);
             }, 3000);
         }
-    </script>    
-    <script src="/static/js/auth.js"></script>
-    <script src="/static/js/api.js"></script>
-    <script>
-        // 页面加载时检查登录状态（初始化已在主脚本中完成）
-        document.addEventListener('DOMContentLoaded', function() {
-            if (!requireAuth()) {
-                return;
-            }
-        });
+
     </script>
 </body>
 </html>

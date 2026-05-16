@@ -119,6 +119,11 @@ async function changePassword(oldPassword, newPassword) {
     return parseResponse(response);
 }
 
+async function refreshToken() {
+    const response = await apiPost('/api/refresh', {});
+    return parseResponse(response);
+}
+
 // --- Admin endpoints ---
 
 async function getUsers() {
@@ -153,8 +158,12 @@ async function getAvailableDates() {
     return parseResponse(response);
 }
 
-async function getFiltersByDate(date, portfolioType = '') {
-    const response = await apiPost('/api/filters-by-date', { date, portfolioType });
+async function getFiltersByDate(date, portfolioType = '', currency = '') {
+    const requestBody = { date, portfolioType };
+    if (currency) {
+        requestBody.currency = currency;
+    }
+    const response = await apiPost('/api/filters-by-date', requestBody);
     return parseResponse(response);
 }
 
@@ -207,5 +216,70 @@ async function updateTrade(tradeId, tradeData) {
 
 async function deleteTrade(tradeId) {
     const response = await apiDelete(`/api/admin/trades/${tradeId}`);
+    return parseResponse(response);
+}
+
+async function checkTradeDate(date) {
+    const response = await apiGet(`/api/admin/trade-dates/${encodeURIComponent(date)}`);
+    return parseResponse(response);
+}
+
+async function getTradeInitData() {
+    const response = await apiGet('/api/admin/trade-init');
+    return parseResponse(response);
+}
+
+async function getDefaultTrades() {
+    const response = await apiGet('/api/admin/trades-default');
+    return parseResponse(response);
+}
+
+async function syncAllScripts() {
+    const response = await apiPost('/api/admin/sync-all');
+    return parseResponse(response);
+}
+
+async function getSyncAllScriptsStatus() {
+    const response = await apiGet('/api/admin/sync-all/status');
+    return parseResponse(response);
+}
+
+async function syncMarketCalendar() {
+    const response = await apiPost('/api/admin/market-calendar/sync');
+    return parseResponse(response);
+}
+
+async function getMarketCalendarSyncStatus() {
+    const response = await apiGet('/api/admin/market-calendar/sync/status');
+    return parseResponse(response);
+}
+
+async function syncExchangeRate() {
+    const response = await apiPost('/api/admin/exchange-rate/sync');
+    return parseResponse(response);
+}
+
+async function getExchangeRateSyncStatus() {
+    const response = await apiGet('/api/admin/exchange-rate/sync/status');
+    return parseResponse(response);
+}
+
+async function syncNav() {
+    const response = await apiPost('/api/admin/nav/sync');
+    return parseResponse(response);
+}
+
+async function getNavSyncStatus() {
+    const response = await apiGet('/api/admin/nav/sync/status');
+    return parseResponse(response);
+}
+
+async function syncSnapshots() {
+    const response = await apiPost('/api/admin/snapshots/sync');
+    return parseResponse(response);
+}
+
+async function getSnapshotSyncStatus() {
+    const response = await apiGet('/api/admin/snapshots/sync/status');
     return parseResponse(response);
 }

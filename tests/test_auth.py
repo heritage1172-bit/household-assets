@@ -12,7 +12,7 @@ class TestLogin:
         hashed_pw = "$2b$12$testhashvaluefortestpurposesonly1234567890123456789012"
         mock_db.fetchone.return_value = {"用户": "damo", "密码": hashed_pw, "角色": "admin"}
 
-        with patch("auth.jwt.pwd_context.verify", return_value=True):
+        with patch("routes.auth.verify_password", return_value=True):
             resp = client.post("/api/login", json={"username": "damo", "password": "anypassword"})
 
         assert resp.status_code == 200
@@ -29,7 +29,7 @@ class TestLogin:
         hashed_pw = "$2b$12$testhashvaluefortestpurposesonly1234567890123456789012"
         mock_db.fetchone.return_value = {"用户": "member_user", "密码": hashed_pw, "角色": "member"}
 
-        with patch("auth.jwt.pwd_context.verify", return_value=True):
+        with patch("routes.auth.verify_password", return_value=True):
             resp = client.post("/api/login", json={"username": "member_user", "password": "anypassword"})
 
         assert resp.status_code == 200
@@ -44,7 +44,7 @@ class TestLogin:
         hashed_pw = "$2b$12$testhashvaluefortestpurposesonly1234567890123456789012"
         mock_db.fetchone.return_value = {"用户": "damo", "密码": hashed_pw, "角色": "admin"}
 
-        with patch("auth.jwt.pwd_context.verify", return_value=True):
+        with patch("routes.auth.verify_password", return_value=True):
             resp = client.post("/api/login", json={"username": "damo", "password": "anypassword"})
 
         assert resp.status_code == 200
@@ -56,7 +56,7 @@ class TestLogin:
         """Invalid credentials return 401."""
         mock_db.fetchone.return_value = {"用户": "damo", "密码": "$2b$12$wronghash", "角色": "admin"}
 
-        with patch("auth.jwt.pwd_context.verify", return_value=False):
+        with patch("routes.auth.verify_password", return_value=False):
             resp = client.post("/api/login", json={"username": "damo", "password": "wrongpassword"})
 
         assert resp.status_code == 401
@@ -160,7 +160,7 @@ class TestChangePassword:
         hashed_pw = "$2b$12$testhashvaluefortestpurposesonly123456789012345678901"
         mock_db.fetchone.return_value = {"用户": "damo", "密码": hashed_pw, "角色": "admin"}
 
-        with patch("auth.jwt.pwd_context.verify", return_value=True):
+        with patch("routes.auth.verify_password", return_value=True):
             resp = client.post(
                 "/api/change-password",
                 json={"old_password": "oldpass123", "new_password": "newpass12345"},
@@ -175,7 +175,7 @@ class TestChangePassword:
         hashed_pw = "$2b$12$testhashvaluefortestpurposesonly123456789012345678901"
         mock_db.fetchone.return_value = {"用户": "damo", "密码": hashed_pw, "角色": "admin"}
 
-        with patch("auth.jwt.pwd_context.verify", return_value=False):
+        with patch("routes.auth.verify_password", return_value=False):
             resp = client.post(
                 "/api/change-password",
                 json={"old_password": "wrongold", "new_password": "newpass12345"},

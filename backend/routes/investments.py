@@ -12,7 +12,7 @@ from auth.jwt import (
     apply_coefficient_to_record,
 )
 from routes.auth import map_external_role
-from models.schemas import DateParam, FilterParams, AccountParam, DateRangeParam
+from models.schemas import DateParam, FilterParams, DetailFilterParams, AccountParam, DateRangeParam
 
 import logging
 
@@ -45,6 +45,16 @@ def get_table_name(currency: Optional[str]) -> str:
         '本币': 'daily_asset_snapshots'
     }
     return table_map.get(currency, 'investment_summary')
+
+
+def normalize_detail_currency(currency: Optional[str]) -> str:
+    """明细查询仅允许历史快照表，缺省使用人民币快照。"""
+    normalized_currency = (currency or '').strip()
+    if not normalized_currency:
+        return '人民币'
+    if normalized_currency not in ('人民币', '本币'):
+        raise HTTPException(status_code=400, detail=f"不支持的币种：{currency}")
+    return normalized_currency
 
 
 def normalize_field_names(data: list, table_name: str) -> list:
@@ -96,6 +106,125 @@ def normalize_field_names(data: list, table_name: str) -> list:
         normalized_data.append(new_row)
 
     return normalized_data
+
+
+DETAIL_FILTER_COLUMNS = {
+    "account": "账户",
+    "holder": "持有人",
+    "portfolioType": "投资类型",
+    "portfolioSubtype": "投资子类型",
+    "code": "代码",
+}
+
+DETAIL_OPTION_FIELDS = {
+    "accounts": ("account", "账户"),
+    "holders": ("holder", "持有人"),
+    "portfolio_types": ("portfolioType", "投资类型"),
+    "portfolio_subtypes": ("portfolioSubtype", "投资子类型"),
+    "codes": ("code", "代码"),
+    "names": ("name", "名称"),
+}
+
+
+def build_detail_filter_where(params: DetailFilterParams, skip_field: Optional[str] = None) -> tuple:
+    """构建明细查询筛选 WHERE 片段，所有用户输入均参数化。"""
+    where_parts = []
+    query_params = []
+
+    for field_name, column_name in DETAIL_FILTER_COLUMNS.items():
+        if field_name == skip_field:
+            continue
+        value = getattr(params, field_name)
+        if value:
+            where_parts.append(f" AND {column_name} = %s")
+            query_params.append(value)
+
+    if skip_field != "name" and params.name:
+        where_parts.append(" AND 名称 LIKE %s")
+        query_params.append(f"%{params.name}%")
+
+    return "".join(where_parts), query_params
+
+
+def get_detail_distinct_values(
+    cursor,
+    params: DetailFilterParams,
+    response_key: str,
+    column_name: str,
+    perm_where: str = "",
+    perm_params: Optional[list] = None,
+) -> list:
+    """查询明细筛选候选项，跳过当前候选字段自身以支持联动。"""
+    param_name = DETAIL_OPTION_FIELDS[response_key][0]
+    filter_where, filter_params = build_detail_filter_where(params, skip_field=param_name)
+    query = (
+        f"SELECT DISTINCT {column_name} FROM daily_asset_snapshots_rmb "
+        f"WHERE {column_name} IS NOT NULL" + filter_where + perm_where + f" ORDER BY {column_name}"
+    )
+    cursor.execute(query, tuple(filter_params) + tuple(perm_params or []))
+    return [row[column_name] for row in cursor.fetchall()]
+
+
+def get_detail_code_name_map(
+    cursor,
+    params: DetailFilterParams,
+    perm_where: str = "",
+    perm_params: Optional[list] = None,
+) -> list:
+    """查询明细筛选后的代码/名称映射。"""
+    filter_where, filter_params = build_detail_filter_where(params)
+    query = (
+        "SELECT DISTINCT 代码, 名称 FROM daily_asset_snapshots_rmb "
+        "WHERE 代码 IS NOT NULL AND 名称 IS NOT NULL" + filter_where + perm_where + " ORDER BY 代码"
+    )
+    cursor.execute(query, tuple(filter_params) + tuple(perm_params or []))
+    return [{"code": row["代码"], "name": row["名称"]} for row in cursor.fetchall()]
+
+
+def calculate_detail_statistics(data: list, table_name: str) -> dict:
+    """计算明细查询统计项。"""
+    total_records = len(data)
+    total_amount = sum(safe_float(item.get("计算金额")) for item in data)
+    total_return = sum(safe_float(item.get("累计收益")) for item in data)
+    daily_profit_sum = sum(safe_float(item.get("日收益")) for item in data)
+
+    daily_return_rate = 0.0
+    if total_amount and (total_amount - daily_profit_sum) != 0:
+        daily_return_rate = (daily_profit_sum / (total_amount - daily_profit_sum)) * 100
+
+    currency_stats = {}
+    if table_name == "daily_asset_snapshots":
+        from collections import defaultdict
+        grouped = defaultdict(lambda: {"total_amount": 0.0, "daily_profit": 0.0, "total_return": 0.0})
+        for item in data:
+            currency = item.get("币种", "未知")
+            grouped[currency]["total_amount"] += safe_float(item.get("计算金额"))
+            grouped[currency]["daily_profit"] += safe_float(item.get("日收益"))
+            grouped[currency]["total_return"] += safe_float(item.get("累计收益"))
+
+        for currency, values in grouped.items():
+            c_total = values["total_amount"]
+            c_daily = values["daily_profit"]
+            c_rate = 0.0
+            if c_total and (c_total - c_daily) != 0:
+                c_rate = (c_daily / (c_total - c_daily)) * 100
+            currency_stats[currency] = {
+                "total_amount": round(values["total_amount"], 0),
+                "daily_profit": round(values["daily_profit"], 0),
+                "total_return": round(values["total_return"], 0),
+                "total_income": round(values["total_return"], 0),
+                "daily_return_rate": round(c_rate, 2),
+            }
+
+    return {
+        "total_records": total_records,
+        "total_amount": round(total_amount, 0),
+        "total_return": round(total_return, 0),
+        "daily_profit_sum": round(daily_profit_sum, 0),
+        "daily_return_rate": round(daily_return_rate, 2),
+        "total_income": round(total_return, 0),
+        "currency_stats": currency_stats,
+    }
 
 
 def calc_total_income_for_combination(cursor, date: str, account: str, holder: str, table_name: str = 'investment_summary') -> float:
@@ -323,6 +452,75 @@ def get_holders_by_account(param: AccountParam, request: Request) -> Dict[str, A
             "success": True,
             "code": 200,
             "data": {"holders": holders}
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+@router.post("/api/detail-filter-options", summary="明细查询筛选候选项",
+             description="根据明细筛选条件返回历史快照候选项")
+def get_detail_filter_options(params: DetailFilterParams, request: Request) -> Dict[str, Any]:
+    """获取历史快照明细查询的联动筛选候选项。"""
+    conn = None
+    try:
+        username = get_current_username(request)
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        perm_where, perm_params = build_permission_where(username)
+
+        result = {}
+        for response_key, (_, column_name) in DETAIL_OPTION_FIELDS.items():
+            result[response_key] = get_detail_distinct_values(
+                cursor, params, response_key, column_name, perm_where, perm_params
+            )
+        result["code_name_map"] = get_detail_code_name_map(cursor, params, perm_where, perm_params)
+
+        return {
+            "success": True,
+            "code": 200,
+            "message": "明细筛选候选项获取成功",
+            "data": result,
+        }
+
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+@router.post("/api/detail-data", summary="历史快照明细查询",
+             description="根据筛选条件查询全部历史快照明细数据")
+def get_detail_data(params: DetailFilterParams, request: Request) -> Dict[str, Any]:
+    """查询历史快照明细，不限制日期。"""
+    conn = None
+    try:
+        username = get_current_username(request)
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        table_name = get_table_name(normalize_detail_currency(params.currency))
+        filter_where, query_params = build_detail_filter_where(params)
+        perm_where, perm_params = build_permission_where(username)
+        query = f"SELECT * FROM {table_name} WHERE 1=1" + filter_where + perm_where + " ORDER BY 日期 DESC"
+
+        cursor.execute(query, tuple(query_params) + tuple(perm_params))
+        data = cursor.fetchall()
+        data = normalize_field_names(data, table_name)
+        data = [
+            {**item, "年化收益率": item.get("年化收益率") or 0}
+            for item in data
+        ]
+
+        statistics = calculate_detail_statistics(data, table_name)
+        return {
+            "success": True,
+            "code": 200,
+            "message": f"查询成功，共{statistics['total_records']}条记录",
+            "data": data,
+            "statistics": statistics,
         }
 
     finally:

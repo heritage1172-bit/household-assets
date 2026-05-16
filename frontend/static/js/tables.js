@@ -1,6 +1,8 @@
 /** Tables module — table rendering, sorting, resizing, statistics */
 // Note: These functions are currently inline in dashboard.html
 // Full extraction planned for next iteration
+const DEFAULT_SORT_RULE = { field: '日收益', direction: 'desc' };
+let currentSortRule = getDefaultSortRule();
 
 function updateTable(data) {
             const tableBody = document.getElementById('dataTableBody');
@@ -138,72 +140,80 @@ function setupTableSorting() {
                     const th = this.closest('.resizable-th');
                     const field = th.dataset.field;
 
-                    // 更新排序方向
-                    if (currentSortField === field) {
-                        currentSortDirection = currentSortDirection === 'desc' ? 'asc' : 'desc';
-                    } else {
-                        currentSortField = field;
-                        currentSortDirection = 'desc';
-                    }
-
-                    // 更新排序指示器
+                    updateSortRuleForField(field);
                     updateSortIndicators();
-
-                    // 执行排序
-                    sortAndDisplayData(); 
+                    sortAndDisplayData();
                 });
             });
+
+            updateSortIndicators();
+        }
+
+function getDefaultSortRule() {
+            return { ...DEFAULT_SORT_RULE };
+        }
+
+function updateSortRuleForField(field) {
+            if (currentSortRule.field === field) {
+                currentSortRule.direction = currentSortRule.direction === 'desc' ? 'asc' : 'desc';
+                return;
+            }
+
+            currentSortRule = { field, direction: 'desc' };
         }
 
 function updateSortIndicators() {
-            // 重置所有指示器
             document.querySelectorAll('.sort-indicator').forEach(indicator => {
                 indicator.textContent = '';
                 indicator.classList.remove('active');
             });
 
-            // 设置当前排序字段的指示器
-            if (currentSortField) {
-                const indicator = document.querySelector(`.resizable-th[data-field="${currentSortField}"] .sort-indicator`);
-                indicator.textContent = currentSortDirection === 'asc' ? '↑' : '↓';
-                indicator.classList.add('active');
+            const indicator = document.querySelector(`.resizable-th[data-field="${currentSortRule.field}"] .sort-indicator`);
+            if (!indicator) return;
+
+            indicator.textContent = currentSortRule.direction === 'asc' ? '↑' : '↓';
+            indicator.classList.add('active');
+        }
+
+function compareSortValues(valueA, valueB, field, direction) {
+            let result;
+
+            if (typeof valueA === 'number' && typeof valueB === 'number') {
+                result = valueA - valueB;
+            } else if (field === '日期') {
+                result = new Date(valueA) - new Date(valueB);
+            } else {
+                const strA = String(valueA || '').toLowerCase();
+                const strB = String(valueB || '').toLowerCase();
+                result = strA.localeCompare(strB);
             }
+
+            return direction === 'asc' ? result : -result;
+        }
+
+function applyCurrentSorting(data) {
+            const sortedData = [...data];
+
+            sortedData.sort((a, b) => {
+                return compareSortValues(
+                    a[currentSortRule.field],
+                    b[currentSortRule.field],
+                    currentSortRule.field,
+                    currentSortRule.direction
+                );
+            });
+
+            return sortedData;
         }
 
 function sortAndDisplayData() {
             // 基于“当前有效数据”排序，而非原始allData
             if (!currentFilteredData || currentFilteredData.length === 0) return;
 
-            // 创建筛选后数据的副本（避免修改原始筛选结果）
-            const sortedData = [...currentFilteredData];
-
-            // 根据当前排序字段和方向排序
-            sortedData.sort((a, b) => {
-                const valueA = a[currentSortField];
-                const valueB = b[currentSortField];
-
-                // 处理不同类型的数据
-                if (typeof valueA === 'number' && typeof valueB === 'number') {
-                    return currentSortDirection === 'asc' ? valueA - valueB : valueB - valueA;
-                }
-                // 日期类型特殊处理
-                else if (currentSortField === '日期') {
-                    const dateA = new Date(valueA);
-                    const dateB = new Date(valueB);
-                    return currentSortDirection === 'asc' ? dateA - dateB : dateB - dateA;
-                }
-                // 字符串类型
-                else {
-                    const strA = String(valueA || '').toLowerCase();
-                    const strB = String(valueB || '').toLowerCase();
-                    return currentSortDirection === 'asc'
-                        ? strA.localeCompare(strB)
-                        : strB.localeCompare(strA);
-                }
-            });
+            currentFilteredData = applyCurrentSorting(currentFilteredData);
 
             // 用排序后的结果更新表格和统计
-            updateTable(sortedData);
+            updateTable(currentFilteredData);
             // 2. 统计卡片直接复用全局保存的currentStats（不重新计算）
             // 确保currentStats已存在，不存在则用默认值
             updateStatistics(window.currentStats || {

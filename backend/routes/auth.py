@@ -15,7 +15,6 @@ from auth.jwt import (
     get_current_username,
     get_user_permissions,
     get_password_hash,
-    pwd_context,
     verify_password,
     require_admin,
 )
@@ -52,7 +51,7 @@ def login(login_data: LoginModel, request: Request) -> Dict[str, Any]:
         cursor.execute(query, (login_data.username,))
         user = cursor.fetchone()
 
-        if not user or not pwd_context.verify(login_data.password, user["密码"]):
+        if not user or not verify_password(login_data.password, user["密码"]):
             raise HTTPException(status_code=401, detail="用户名或密码错误")
 
         access_token_expires = timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
@@ -160,13 +159,13 @@ async def change_password(password_data: PasswordChangeModel, request: Request) 
         if len(user["密码"]) != 60:
             if user["密码"] != password_data.old_password:
                 raise HTTPException(status_code=400, detail="旧密码不正确")
-            hashed_old_password = pwd_context.hash(password_data.old_password)
+            hashed_old_password = get_password_hash(password_data.old_password)
         else:
-            if not pwd_context.verify(password_data.old_password, user["密码"]):
+            if not verify_password(password_data.old_password, user["密码"]):
                 raise HTTPException(status_code=400, detail="旧密码不正确")
             hashed_old_password = user["密码"]
 
-        hashed_new_password = pwd_context.hash(password_data.new_password)
+        hashed_new_password = get_password_hash(password_data.new_password)
 
         cursor.execute(
             "UPDATE users SET 密码 = %s WHERE 用户 = %s",
@@ -186,3 +185,25 @@ async def change_password(password_data: PasswordChangeModel, request: Request) 
             cursor.close()
             conn.close()
             logger.debug("修改密码接口数据库连接已关闭")
+
+
+@router.post("/api/refresh", summary="刷新访问令牌", description="使用当前有效令牌换取新令牌")
+def refresh_token(request: Request) -> Dict[str, Any]:
+    """使用当前有效令牌换取新的访问令牌"""
+    username = get_current_username(request)
+    access_token_expires = timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
+    new_token = create_access_token(
+        subject=username,
+        expires_delta=access_token_expires
+    )
+
+    logger.info(f"用户令牌刷新成功：{username}")
+    return {
+        "success": True,
+        "code": 200,
+        "message": "令牌刷新成功",
+        "data": {
+            "token": new_token,
+            "expires_in": int(access_token_expires.total_seconds())
+        }
+    }

@@ -4,9 +4,9 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import bcrypt
 from fastapi import HTTPException, Request
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from db.connection import get_db_connection
 
@@ -14,9 +14,6 @@ from db.connection import get_db_connection
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 1
-
-# 密码哈希上下文
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 # ---------------------- JWT 工具 ----------------------
@@ -115,11 +112,21 @@ def apply_coefficient_to_record(record: dict, username: str) -> dict:
 
 
 # ---------------------- 密码工具 ----------------------
+_BCRYPT_MAX_BYTES = 72
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """验证明文密码与哈希密码是否匹配"""
-    return pwd_context.verify(plain_password, hashed_password)
+    """验证明文密码与哈希密码是否匹配。
+
+    bcrypt 4.1+ 对超过 72 字节的密码会抛出 ValueError；
+    算法本身也仅使用前 72 字节，因此统一截断。
+    """
+    plain_bytes = plain_password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
+    hash_bytes = hashed_password.encode("utf-8")
+    return bcrypt.checkpw(plain_bytes, hash_bytes)
 
 
 def get_password_hash(password: str) -> str:
-    """生成密码的哈希值（用于用户注册时存储）"""
-    return pwd_context.hash(password)
+    """生成密码的 bcrypt 哈希值。"""
+    plain_bytes = password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
+    return bcrypt.hashpw(plain_bytes, bcrypt.gensalt()).decode("utf-8")

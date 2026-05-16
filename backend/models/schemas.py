@@ -50,6 +50,17 @@ class FilterParams(BaseModel):
         return v
 
 
+class DetailFilterParams(BaseModel):
+    """明细查询筛选模型，用于历史快照明细和候选项联动"""
+    account: Optional[str] = Field(None, max_length=100)
+    holder: Optional[str] = Field(None, max_length=100)
+    code: Optional[str] = Field(None, max_length=50)
+    name: Optional[str] = Field(None, max_length=200)
+    portfolioType: Optional[str] = Field(None, max_length=50)
+    portfolioSubtype: Optional[str] = Field(None, max_length=50)
+    currency: Optional[str] = Field(None, max_length=50)
+
+
 class AccountParam(BaseModel):
     """账户参数模型，用于按账户查询持有人"""
     account: str = Field(..., min_length=1, max_length=100)
