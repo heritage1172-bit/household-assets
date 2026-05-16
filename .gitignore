@@ -21,6 +21,7 @@ ENV/
 *.env
 .env.local
 sqlserver.txt
+.claude/settings.local.json
 
 # IDE
 .idea/
