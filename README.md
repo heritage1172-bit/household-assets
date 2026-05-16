@@ -41,7 +41,7 @@ Required environment variables:
 
 ### 3. Prepare Database
 
-Ensure your MySQL database has the required tables (`investment_summary`, `investment_records`, `net_value`, `trade_date`, `access_users`).
+Ensure your MySQL database has the required tables (`daily_asset_snapshots`, `daily_asset_snapshots_rmb`, `investment_records`, `net_value`, `trade_date`, `access_users`).
 
 ### 4. Run the Application
 

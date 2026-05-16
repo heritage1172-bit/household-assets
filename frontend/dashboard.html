@@ -812,6 +812,11 @@
                     const targetPage = document.getElementById(`${pageId}-page`);
                     if (targetPage) {
                         targetPage.classList.remove('hidden');
+                        // 首次切换到明细查询页时延迟加载筛选条件
+                        if (pageId === 'detail-query' && !window.detailFilterOptionsLoaded) {
+                            window.detailFilterOptionsLoaded = true;
+                            refreshDetailFilterOptions();
+                        }
                     }
 
                     return false;
@@ -868,7 +873,7 @@
                     // 绑定事件监听器
                     setupEventListeners();
                     setupDetailEventListeners();
-                    await refreshDetailFilterOptions();
+                    // 明细查询筛选条件延迟到切换页面时加载，避免初始化时发送不必要的请求
 
                     hideLoading();
                     console.log('初始化成功，下拉框数据已填充');

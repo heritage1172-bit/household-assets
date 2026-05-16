@@ -42,12 +42,21 @@ processed_codes = set()
 while True:
     # 查询净值为空的行，使用新的连接和会话来避免事务问题
     temp_engine = create_engine(db_config)
-    investment_summary_df = pd.read_sql("SELECT * FROM investment_summary WHERE 净值 IS NULL", temp_engine)
+    investment_summary_df = pd.read_sql("SELECT * FROM daily_asset_snapshots WHERE 净值 IS NULL", temp_engine)
+
+    # 统一列名：daily_asset_snapshots 使用(本币)后缀字段，映射为标准字段名保持脚本兼容
+    column_rename_map = {
+        '年化收益率(本币)': '年化收益率',
+        '累计收益(本币)': '累计收益',
+        '日收益(本币)': '日收益',
+        '计算金额(本币)': '计算金额',
+    }
+    investment_summary_df.rename(columns=column_rename_map, inplace=True)
 
     # 检查investment_summary_df是否为空
     if investment_summary_df.empty:
         print(
-            f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] investment_summary表中没有需要处理的净值为空的记录，程序终止")
+            f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] daily_asset_snapshots表中没有需要处理的净值为空的记录，程序终止")
         temp_engine.dispose()
         break
 
@@ -60,35 +69,36 @@ while True:
     # 精准匹配：只查提取的组合列表，无无关数据
     # 逻辑正确：MAX(t.日期) 取该组合净值非空的最大日期
     pre_investment_summary_sql = f"""
-    SELECT main.* 
-    FROM investment_summary main
+    SELECT main.*
+    FROM daily_asset_snapshots main
     WHERE EXISTS (
         SELECT 1 FROM (
             SELECT t.账户, t.持有人, t.代码, t.清仓次数, MAX(t.日期) AS max_date
-            FROM investment_summary t
+            FROM daily_asset_snapshots t
             WHERE (t.账户, t.持有人, t.代码, t.清仓次数) IN (
                 {','.join([f"('{row['账户']}','{row['持有人']}','{row['代码']}',{row['清仓次数']})" for _, row in unique_groups.iterrows()])}
-            ) 
+            )
             AND t.净值 IS NOT NULL
             GROUP BY t.账户, t.持有人, t.代码, t.清仓次数
         ) sub
-        WHERE main.账户 = sub.账户 
-          AND main.持有人 = sub.持有人 
-          AND main.代码 = sub.代码 
-          AND main.清仓次数 = sub.清仓次数 
+        WHERE main.账户 = sub.账户
+          AND main.持有人 = sub.持有人
+          AND main.代码 = sub.代码
+          AND main.清仓次数 = sub.清仓次数
           AND main.日期 = sub.max_date
     )
     """
 
     # 3. 重新读取数据库，拿到精准数据
     pre_investment_summary_df = pd.read_sql(pre_investment_summary_sql, temp_engine)
+    pre_investment_summary_df.rename(columns=column_rename_map, inplace=True)
 
     # 4. 必加：日期格式强制转换+过滤空日期，根治所有日期报错
     pre_investment_summary_df['日期'] = pd.to_datetime(pre_investment_summary_df['日期'], errors='coerce')
     pre_investment_summary_df = pre_investment_summary_df[pre_investment_summary_df['日期'].notna()].reset_index(drop=True)
     temp_engine.dispose()
 
-    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] investment_summary表读取成功")
+    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] daily_asset_snapshots表读取成功")
 
     # 读取 net_value 表，代码为 unique_code_list 里的值
     # 获取唯一的代码列表
@@ -405,7 +415,7 @@ while True:
 
     # 2. 给两个表填充默认值，避免NaN干扰计算（仅填充累计收益列的NaN为0，保留0值本身）
     current_batch_df['累计收益(本币)'] = current_batch_df['累计收益(本币)'].fillna(0.0)
-    investment_summary_df['累计收益(本币)'] = investment_summary_df['累计收益(本币)'].fillna(0.0)
+    investment_summary_df['累计收益'] = investment_summary_df['累计收益'].fillna(0.0)
 
     # 核心分组关键字段【严格隔离清仓批次，必选】
     group_keys = ['账户', '持有人', '代码', '清仓次数']
@@ -1125,27 +1135,17 @@ while True:
                     'all_return': row['累计收益(本币)'] if not pd.isna(row['累计收益(本币)']) else None,  # 修改：处理NaN值
                     'xirr': row['年化收益率(本币)'] if not pd.isna(row['年化收益率(本币)']) else None,
                     'holder': row['持有人'],
-                    # 新增字段
-                    'cal_amount': row['计算金额'] if not pd.isna(row['计算金额']) else None,
-                    'daily_income': row['日收益'] if not pd.isna(row['日收益']) else None,
-                    'cumulative_income': row['累计收益'] if not pd.isna(row['累计收益']) else None,
-                    # 新增年化收益率字段
-                    'annual_return': row['年化收益率'] if not pd.isna(row['年化收益率']) else None
                 }
                 update_data.append(params)
 
             # 更新SQL语句以包含XIRR字段，使用反引号包围含有特殊字符的列名
-            sql = text("""UPDATE investment_summary 
+            sql = text("""UPDATE daily_asset_snapshots
                         SET 净值 = :net_value,
                             计算净值 = :cal_net_value,
                             `计算金额(本币)` = :cal_sum,
                             `日收益(本币)` = :day_return,
                             `累计收益(本币)` = :all_return,
-                            `年化收益率(本币)` = :xirr,
-                            `计算金额` = :cal_amount,
-                            `日收益` = :daily_income,
-                            `累计收益` = :cumulative_income,
-                            `年化收益率` = :annual_return
+                            `年化收益率(本币)` = :xirr
                         WHERE 代码 = :code
                           AND 日期 = :date
                           AND 账户 = :account

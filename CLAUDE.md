@@ -170,7 +170,7 @@ An investment/asset management dashboard for tracking household financial holdin
 - Used by: Run manually or via scheduler; not invoked by the web app
 - Purpose: Persistent storage for investment records, daily holdings, net values, trade dates, and user access
 - Location: External MySQL server
-- Contains: Tables `investment_summary`, `investment_records`, `net_value`, `trade_date`, `access_users`
+- Contains: Tables `daily_asset_snapshots`, `daily_asset_snapshots_rmb`, `investment_records`, `net_value`, `trade_date`, `access_users`
 - Depends on: Nothing
 - Used by: API layer and batch processing layer
 ## Data Flow

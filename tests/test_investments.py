@@ -289,9 +289,9 @@ class TestDetailQuery:
 
         executed_sql = "\n".join(call.args[0] for call in mock_db.execute.call_args_list)
         assert "FROM daily_asset_snapshots_rmb WHERE 1=1" in executed_sql
-        assert "FROM investment_summary" not in executed_sql
+        assert "FROM daily_asset_snapshots " not in executed_sql
 
-    def test_detail_data_invalid_currency_returns_400_without_investment_summary_query(self, client, auth_headers_admin, mock_db):
+    def test_detail_data_invalid_currency_returns_400(self, client, auth_headers_admin, mock_db):
         """Detail data rejects unsupported currencies before selecting a table."""
         resp = client.post(
             "/api/detail-data",
@@ -304,7 +304,7 @@ class TestDetailQuery:
         assert data["success"] is False
 
         executed_sql = "\n".join(call.args[0] for call in mock_db.execute.call_args_list)
-        assert "FROM investment_summary" not in executed_sql
+        assert "FROM daily_asset_snapshots " not in executed_sql
 
     def test_detail_data_invalid_sort_field_returns_400(self, client, auth_headers_admin, mock_db):
         """Detail data rejects unsupported sort fields before querying data."""

@@ -35,7 +35,7 @@ GRANT ALL PRIVILEGES ON household_assets.* TO 'household_user'@'%';
 FLUSH PRIVILEGES;
 ```
 
-2. Import the existing schema (tables: `investment_summary`, `investment_records`, `net_value`, `trade_date`, `access_users`).
+2. Import the existing schema (tables: `daily_asset_snapshots`, `daily_asset_snapshots_rmb`, `investment_records`, `net_value`, `trade_date`, `access_users`).
 
 ## Application Launch
 

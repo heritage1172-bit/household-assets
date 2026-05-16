@@ -44,7 +44,7 @@ def get_table_name(currency: Optional[str]) -> str:
         '人民币': 'daily_asset_snapshots_rmb',
         '本币': 'daily_asset_snapshots'
     }
-    return table_map.get(currency, 'investment_summary')
+    return table_map.get(currency, 'daily_asset_snapshots')
 
 
 def normalize_detail_currency(currency: Optional[str]) -> str:
@@ -344,7 +344,7 @@ def calculate_detail_statistics(data: list, table_name: str) -> dict:
     }
 
 
-def calc_total_income_for_combination(cursor, date: str, account: str, holder: str, table_name: str = 'investment_summary') -> float:
+def calc_total_income_for_combination(cursor, date: str, account: str, holder: str, table_name: str = 'daily_asset_snapshots') -> float:
     """计算单个账户-持有人组合截至指定日期的综合累计收益
 
     注意：当使用 daily_asset_snapshots_rmb 表时，该表已经只包含人民币数据，
@@ -359,9 +359,9 @@ def calc_total_income_for_combination(cursor, date: str, account: str, holder: s
         daily_income_field = '日收益(本币)'
         cumulative_income_field = '累计收益(本币)'
     else:
-        # 默认表（investment_summary）使用标准字段名
-        daily_income_field = '日收益'
-        cumulative_income_field = '累计收益'
+        # 默认表（daily_asset_snapshots）使用本币字段名
+        daily_income_field = '日收益(本币)'
+        cumulative_income_field = '累计收益(本币)'
 
     # 对于RMB专用表，查询所有记录（该表只包含RMB数据）
     # 对于其他表，只查询币种为人民币的记录
