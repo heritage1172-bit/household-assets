@@ -270,3 +270,13 @@ class TestDashboardFrontend(unittest.TestCase):
         self.assertIn("document.getElementById('detail-query-page')", html)
         self.assertIn("searchDetailData();", html)
         self.assertIn("searchData();", html)
+
+    def test_local_api_base_uses_window_origin(self):
+        html = DASHBOARD_HTML.read_text(encoding="utf-8")
+        self.assertIn("window.location.origin", html)
+        self.assertNotIn("apiBaseUrl = 'http://localhost:8000'", html)
+
+    def test_shared_api_helper_uses_window_origin_locally(self):
+        api_js = (PROJECT_ROOT / "frontend" / "static" / "js" / "api.js").read_text(encoding="utf-8")
+        self.assertIn("window.location.origin", api_js)
+        self.assertNotIn("apiBaseUrl = 'http://localhost:8000'", api_js)

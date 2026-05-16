@@ -11,7 +11,7 @@ let apiBaseUrl = '';
 async function detectApiBaseUrl() {
     const currentHost = window.location.hostname;
     if (currentHost.includes('localhost') || currentHost.includes('127.0.0.1')) {
-        apiBaseUrl = 'http://localhost:8000';
+        apiBaseUrl = window.location.origin;
     } else {
         apiBaseUrl = '';
     }

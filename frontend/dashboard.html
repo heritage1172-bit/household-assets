@@ -926,7 +926,7 @@
 
             // 开发环境配置
             if (currentHost.includes('localhost') || currentHost.includes('127.0.0.1')) {
-                apiBaseUrl = 'http://localhost:8000'; // 替换为你的后端开发地址
+                apiBaseUrl = window.location.origin;
                 console.log('开发环境，API基础URL:', apiBaseUrl);
             } else {
                 // 生产环境使用相对路径或配置域名
