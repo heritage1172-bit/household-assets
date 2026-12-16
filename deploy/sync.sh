@@ -10,6 +10,20 @@ SERVER="$DEPLOY_SERVER"
 REMOTE_DIR="${DEPLOY_REMOTE_DIR:-/www/wwwroot/household-assets}"
 SITE_URL="${DEPLOY_SITE_URL:-}"
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+ENV_FILE="$LOCAL_DIR/.env"
+
+if [[ ! -f "$ENV_FILE" ]]; then
+    echo "错误：未找到本地 .env 文件：$ENV_FILE" >&2
+    exit 1
+fi
+if ! git -C "$LOCAL_DIR" check-ignore -q .env; then
+    echo "错误：.env 未被 .gitignore 忽略，拒绝同步" >&2
+    exit 1
+fi
+if git -C "$LOCAL_DIR" ls-files --error-unmatch .env >/dev/null 2>&1; then
+    echo "错误：.env 已被 Git 跟踪，拒绝同步" >&2
+    exit 1
+fi
 
 echo "=========================================="
 echo "  Household Assets — 同步到服务器"
@@ -17,7 +31,7 @@ echo "=========================================="
 
 # 1. 同步代码
 echo ""
-echo "[1/3] 同步代码..."
+echo "[1/4] 同步代码..."
 
 rsync -avz --delete \
     --exclude 'venv/' \
@@ -45,15 +59,22 @@ rsync -avz --delete \
     --exclude 'generate_pdf.py' \
     "$LOCAL_DIR/" "$SERVER:$REMOTE_DIR/"
 
-# 2. 检查并安装新增的 Python 依赖
+# 2. 单独同步 .env，并强制远端权限为 600
 echo ""
-echo "[2/3] 检查依赖..."
+echo "[2/4] 同步 .env 配置..."
+
+rsync -avz --chmod=F600 "$ENV_FILE" "$SERVER:$REMOTE_DIR/.env"
+ssh "$SERVER" "chmod 600 '$REMOTE_DIR/.env'"
+
+# 3. 检查并安装新增的 Python 依赖
+echo ""
+echo "[3/4] 检查依赖..."
 
 ssh "$SERVER" "cd $REMOTE_DIR && ./venv/bin/pip install -r requirements.txt -q 2>&1 | tail -1"
 
-# 3. 重启服务
+# 4. 重启服务
 echo ""
-echo "[3/3] 重启服务..."
+echo "[4/4] 重启服务..."
 
 ssh "$SERVER" "systemctl restart household-assets && sleep 2 && curl -s http://127.0.0.1:8000/health"
 
