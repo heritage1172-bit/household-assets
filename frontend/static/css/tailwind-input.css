@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   共用按钮组件 — 全局使用 Tailwind @apply 提取
+   所有查询/重置筛选按钮统一引用 .btn-search / .btn-reset
+   ============================================================ */
+@layer components {
+    .btn-search {
+        @apply bg-primary text-white px-5 py-1.5 rounded-lg border border-transparent
+               hover:bg-blue-700 transition-all duration-200 text-sm;
+    }
+    .btn-reset {
+        @apply px-5 py-1.5 rounded-lg border border-gray-300
+               hover:bg-gray-100 transition-colors duration-200 text-sm;
+    }
+}

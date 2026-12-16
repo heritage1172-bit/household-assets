@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 数据分析</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <link href="/static/css/font-awesome.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/shared.css">
+</head>
+<body class="bg-gray-50 font-inter min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+        <div class="bg-white rounded-2xl shadow-xl p-8 animate-fade-in">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
+                    <i class="fa fa-line-chart text-2xl text-primary"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800">数据分析</h2>
+            </div>
+            <form id="loginForm" class="space-y-6" method="POST" onsubmit="return false;">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-700">用户名</label>
+                    <div class="mt-1">
+                        <input id="username" name="username" type="text" required
+                               class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary focus:border-primary transition duration-150 ease-in-out">
+                    </div>
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">密码</label>
+                    <div class="mt-1">
+                        <input id="password" name="password" type="password" required minlength="8"
+                               class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary focus:border-primary transition duration-150 ease-in-out">
+                    </div>
+                </div>
+                <div id="loginError" class="hidden bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">
+                    <i class="fa fa-exclamation-circle mr-1"></i>
+                    <span>用户名或密码错误，请重试</span>
+                </div>
+                <div id="loginConflict" class="hidden bg-amber-50 border border-amber-300 text-amber-800 px-4 py-4 rounded-lg text-center">
+                    <i class="fa fa-exclamation-triangle mr-2"></i>
+                    <p class="text-sm font-medium mb-1">该账号已在其他设备登录</p>
+                    <p class="text-xs mb-3">是否踢出之前的登录并在此设备登录？</p>
+                    <div class="flex justify-center space-x-2">
+                        <button type="button" id="forceLoginBtn" class="px-4 py-1.5 bg-danger text-white text-sm rounded-lg hover:opacity-90 transition-colors">
+                            踢出并登录
+                        </button>
+                        <button type="button" id="cancelForceBtn" class="px-4 py-1.5 bg-gray-200 text-gray-700 text-sm rounded-lg hover:bg-gray-300 transition-colors">
+                            取消
+                        </button>
+                    </div>
+                </div>
+                <button type="button" id="loginBtn" class="w-full bg-primary text-white py-3 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium hover-lift">
+                    登录
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script>
+        (async function() {
+            // DOM 元素引用（提前声明，避免 TDZ 问题）
+            const loginError = document.getElementById('loginError');
+            const loginConflict = document.getElementById('loginConflict');
+            const loginBtn = document.getElementById('loginBtn');
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const forceLoginBtn = document.getElementById('forceLoginBtn');
+            const cancelForceBtn = document.getElementById('cancelForceBtn');
+
+            // 如果已登录，跳转到 dashboard
+            if (isLoggedIn()) {
+                window.location.href = '/holdings.html';
+                return;
+            }
+
+            // 检查是否是被踢出后跳转过来的
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('reason') === 'kicked') {
+                loginError.querySelector('span').textContent = '账号已在其他设备登录，当前会话已失效';
+                loginError.classList.remove('hidden');
+                // 清理 URL 参数，避免刷新时重复提示
+                window.history.replaceState({}, document.title, '/login.html');
+            }
+
+            await detectApiBaseUrl();
+
+            // 暂存待重试的凭证
+            let pendingUsername = '';
+            let pendingPassword = '';
+
+            async function doLogin(username, password, force) {
+                loginBtn.disabled = true;
+                loginBtn.textContent = '登录中...';
+                loginError.classList.add('hidden');
+                loginConflict.classList.add('hidden');
+
+                try {
+                    const body = { username: username, password: password };
+                    if (force) body.force = true;
+
+                    const response = await apiPost('/api/login', body);
+                    const data = await parseResponse(response);
+
+                    if (data.success || data.code === 200) {
+                        const tokenData = data.data || {};
+                        const expiresIn = tokenData.expires_in || 3600;
+                        const role = tokenData.role || 'user';
+                        saveAuth(tokenData.token, expiresIn, username, role);
+                        window.location.href = '/holdings.html';
+                    } else if (data.code === 409) {
+                        // 存在活跃会话，提示用户选择踢出或取消
+                        pendingUsername = username;
+                        pendingPassword = password;
+                        loginConflict.classList.remove('hidden');
+                        loginBtn.classList.add('hidden');
+                    } else {
+                        throw new Error(data.message || '登录失败');
+                    }
+                } catch (error) {
+                    console.error('登录失败:', error);
+                    loginError.querySelector('span').textContent = error.message || '账号或密码错误，请重新输入';
+                    loginError.classList.remove('hidden');
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = '登录';
+                }
+            }
+
+            loginBtn.addEventListener('click', async function() {
+                const username = String(usernameInput.value.trim()).replace(/[^\x20-\x7E]/g, '');
+                const password = String(passwordInput.value.trim()).replace(/[^\x20-\x7E]/g, '');
+
+                if (!username || !password) {
+                    loginError.querySelector('span').textContent = '请输入用户名和密码';
+                    loginError.classList.remove('hidden');
+                    return;
+                }
+
+                if (password.length < 8) {
+                    loginError.querySelector('span').textContent = '密码长度至少为8位';
+                    loginError.classList.remove('hidden');
+                    return;
+                }
+
+                await doLogin(username, password, false);
+            });
+
+            // 踢出并登录
+            forceLoginBtn.addEventListener('click', async function() {
+                if (pendingUsername && pendingPassword) {
+                    forceLoginBtn.disabled = true;
+                    cancelForceBtn.disabled = true;
+                    await doLogin(pendingUsername, pendingPassword, true);
+                }
+            });
+
+            // 取消踢出
+            cancelForceBtn.addEventListener('click', function() {
+                loginConflict.classList.add('hidden');
+                pendingUsername = '';
+                pendingPassword = '';
+                loginBtn.classList.remove('hidden');
+            });
+
+            // 回车键提交
+            passwordInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') loginBtn.click();
+            });
+        })();
+    </script>
+</body>
+</html>

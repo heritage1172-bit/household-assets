@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-admin-page="accounts">
+<head>
+    <script>
+        (function(){var t=localStorage.getItem('authToken'),e=localStorage.getItem('tokenExpiresAt');if(!t||!e){window.location.replace('/login.html');return}var x=Number(e);if(!Number.isSafeInteger(x)||Date.now()>x){window.location.replace('/login.html')}})();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>账户管理 - 后台管理</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <link href="/static/css/font-awesome.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/shared.css">
+</head>
+<body class="bg-gray-50 font-inter">
+    <nav class="gradient-bg shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <div class="text-white"><i class="fa fa-line-chart text-2xl"></i></div>
+                    <h1 class="text-xl font-bold text-white">数据分析</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex space-x-1 md:space-x-3">
+                        <a href="/holdings.html" class="nav-link"><i class="fa fa-list-alt mr-1"></i>收益查询</a>
+                        <a href="/positions.html" class="nav-link"><i class="fa fa-pie-chart mr-1"></i>仓位查询</a>
+                        <a href="/transactions.html" class="nav-link"><i class="fa fa-search mr-1"></i>明细查询</a>
+                        <a href="/analytics.html" class="nav-link"><i class="fa fa-file-text mr-1"></i>统计分析</a>
+                        <a href="/admin.html" class="nav-link active"><i class="fa fa-cog mr-1"></i>后台管理</a>
+                    </div>
+                    <div id="userInfo" class="text-white text-sm flex items-center">
+                        <i class="fa fa-user mr-1"></i><a href="#" id="usernameDisplay" class="text-white hover:bg-white/20 px-3 py-1.5 rounded-lg transition-colors duration-200 cursor-pointer inline-block"></a>
+                    </div>
+                    <button id="logoutBtn" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors duration-200">
+                        <i class="fa fa-sign-out mr-2"></i>退出登录
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="flex border-b border-gray-200 overflow-x-auto" id="adminTabBar">
+            <a href="/admin.html" class="tab-btn" data-page="admin"><i class="fa fa-cog mr-2"></i>数据管理</a>
+            <a href="/admin-trades.html" class="tab-btn" data-page="trades"><i class="fa fa-exchange mr-2"></i>交易记录</a>
+            <a href="/admin-codes.html" class="tab-btn" data-page="codes"><i class="fa fa-tags mr-2"></i>资产映射</a>
+            <a href="/admin-netvalue.html" class="tab-btn" data-page="netvalue"><i class="fa fa-line-chart mr-2"></i>净值管理</a>
+            <a href="/admin-allocations.html" class="tab-btn" data-page="allocations"><i class="fa fa-percent mr-2"></i>账户比例</a>
+            <a href="/admin-capital.html" class="tab-btn" data-page="capital"><i class="fa fa-money mr-2"></i>资金管理</a>
+            <a href="/admin-accounts.html" class="tab-btn active" data-page="accounts"><i class="fa fa-university mr-2"></i>账户管理</a>
+            <a href="/admin-users.html" class="tab-btn" data-page="users"><i class="fa fa-users mr-2"></i>用户管理</a>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
+                <h2 class="text-lg font-semibold text-gray-800"><i class="fa fa-university text-primary mr-2"></i>账户管理</h2>
+                <p class="text-xs text-gray-500">维护账户是否属于境外账户及启用状态；纳税统计只统计已启用且标记境外的账户。</p>
+                <p class="text-xs text-gray-500 mt-1">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold mr-1"><i class="fa fa-globe mr-1"></i>境外</span>
+                    境外账户整行以浅蓝色背景高亮显示。
+                </p>
+            </div>
+
+            <div id="accountLoading" class="py-8 text-center hidden">
+                <div class="loading-spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">正在加载账户数据...</p>
+            </div>
+
+            <div id="accountTableContainer">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">账户</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">持有人</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">类型</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">是否境外</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">启用状态</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="accountTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                </table>
+                <div id="accountEmptyState" class="py-8 text-center hidden">
+                    <p class="text-gray-500">暂无账户数据</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 修改自己密码 Modal ========== -->
+    <div id="selfPasswordModal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 relative">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">修改密码</h3>
+                <form id="selfPasswordForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">新密码</label>
+                        <div class="relative">
+                            <input type="password" id="selfNewPassword" minlength="8" required class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+                            <button type="button" class="toggle-password absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600" data-target="selfNewPassword">
+                                <i class="fa fa-eye"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">密码长度至少为8位</p>
+                    </div>
+                    <div id="selfPasswordFormError" class="hidden bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded-lg text-sm"></div>
+                    <div class="flex justify-end space-x-3 pt-2">
+                        <button type="button" id="cancelSelfPasswordBtn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
+                        <button type="submit" id="saveSelfPasswordBtn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/admin-shared.js"></script>
+    <script src="/static/js/admin.js"></script>
+    <script src="/static/js/admin-accounts.js"></script>
+    <script src="/static/js/admin-init.js"></script>
+</body>
+</html>

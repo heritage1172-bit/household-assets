@@ -1,0 +1,28 @@
+# Backend API
+fastapi==0.115.0
+pyxirr>=0.10.6
+uvicorn==0.32.0
+pydantic==2.9.2
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+mysql-connector-python==9.0.0
+slowapi==0.1.9
+
+# Batch data processing
+pandas==2.2.3
+sqlalchemy==2.0.36
+numpy==2.1.3
+tushare>=1.4.0
+akshare>=1.14.0
+python-dotenv>=1.0.0
+pymysql>=1.0.0
+openpyxl>=3.0.0
+
+# AI
+anthropic>=0.40.0
+
+# Testing
+pytest>=8.3
+pytest-asyncio>=0.24.0
+pytest-env>=1.6.0
+httpx==0.27.2

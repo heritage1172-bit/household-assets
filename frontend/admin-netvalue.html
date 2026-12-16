@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-admin-page="netvalue">
+<head>
+    <script>
+        (function(){var t=localStorage.getItem('authToken'),e=localStorage.getItem('tokenExpiresAt');if(!t||!e){window.location.replace('/login.html');return}var x=Number(e);if(!Number.isSafeInteger(x)||Date.now()>x){window.location.replace('/login.html')}})();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>净值管理 - 后台管理</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <link href="/static/css/font-awesome.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/shared.css">
+    <link rel="stylesheet" href="/static/css/flatpickr.min.css">
+    <script src="/static/js/flatpickr.min.js"></script>
+    <script src="/static/js/flatpickr-zh.js"></script>
+</head>
+<body class="bg-gray-50 font-inter">
+    <nav class="gradient-bg shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <div class="text-white"><i class="fa fa-line-chart text-2xl"></i></div>
+                    <h1 class="text-xl font-bold text-white">数据分析</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex space-x-1 md:space-x-3">
+                        <a href="/holdings.html" class="nav-link"><i class="fa fa-list-alt mr-1"></i>收益查询</a>
+                        <a href="/positions.html" class="nav-link"><i class="fa fa-pie-chart mr-1"></i>仓位查询</a>
+                        <a href="/transactions.html" class="nav-link"><i class="fa fa-search mr-1"></i>明细查询</a>
+                        <a href="/analytics.html" class="nav-link"><i class="fa fa-file-text mr-1"></i>统计分析</a>
+                        <a href="/admin.html" class="nav-link active"><i class="fa fa-cog mr-1"></i>后台管理</a>
+                    </div>
+                    <div id="userInfo" class="text-white text-sm flex items-center">
+                        <i class="fa fa-user mr-1"></i><a href="#" id="usernameDisplay" class="text-white hover:bg-white/20 px-3 py-1.5 rounded-lg transition-colors duration-200 cursor-pointer inline-block"></a>
+                    </div>
+                    <button id="logoutBtn" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors duration-200">
+                        <i class="fa fa-sign-out mr-2"></i>退出登录
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="flex border-b border-gray-200 overflow-x-auto" id="adminTabBar">
+            <a href="/admin.html" class="tab-btn" data-page="admin"><i class="fa fa-cog mr-2"></i>数据管理</a>
+            <a href="/admin-trades.html" class="tab-btn" data-page="trades"><i class="fa fa-exchange mr-2"></i>交易记录</a>
+            <a href="/admin-codes.html" class="tab-btn" data-page="codes"><i class="fa fa-tags mr-2"></i>资产映射</a>
+            <a href="/admin-netvalue.html" class="tab-btn active" data-page="netvalue"><i class="fa fa-line-chart mr-2"></i>净值管理</a>
+            <a href="/admin-allocations.html" class="tab-btn" data-page="allocations"><i class="fa fa-percent mr-2"></i>账户比例</a>
+            <a href="/admin-capital.html" class="tab-btn" data-page="capital"><i class="fa fa-money mr-2"></i>资金管理</a>
+            <a href="/admin-accounts.html" class="tab-btn" data-page="accounts"><i class="fa fa-university mr-2"></i>账户管理</a>
+            <a href="/admin-users.html" class="tab-btn" data-page="users"><i class="fa fa-users mr-2"></i>用户管理</a>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <div class="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-semibold text-gray-800"><i class="fa fa-line-chart text-primary mr-3"></i>净值管理</h2>
+                <button id="addNavBtn" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                    <i class="fa fa-plus mr-2"></i>新增净值
+                </button>
+            </div>
+
+            <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                <div class="flex flex-nowrap items-end gap-3">
+                    <div class="flex-1 min-w-0">
+                        <label class="block text-xs font-medium text-gray-500 mb-1">关键词</label>
+                        <input type="text" id="navFilterKeyword" list="navFilterKeywordList" class="w-full px-2 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="搜索代码/名称">
+                        <datalist id="navFilterKeywordList"></datalist>
+                    </div>
+                    <div class="w-24 flex-shrink-0">
+                        <label class="block text-xs font-medium text-gray-500 mb-1">市场</label>
+                        <select id="navFilterMarket" class="w-full px-2 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                    <div class="w-36 flex-shrink-0">
+                        <label class="block text-xs font-medium text-gray-500 mb-1">开始日期</label>
+                        <input type="text" id="navFilterDateStart" class="date-input w-full" placeholder="YYYY-MM-DD">
+                    </div>
+                    <div class="w-36 flex-shrink-0">
+                        <label class="block text-xs font-medium text-gray-500 mb-1">结束日期</label>
+                        <input type="text" id="navFilterDateEnd" class="date-input w-full" placeholder="YYYY-MM-DD">
+                    </div>
+                    <div class="flex-shrink-0 flex space-x-2">
+                        <button id="searchNavBtn" class="btn-search">
+                            <i class="fa fa-search mr-1"></i>查询
+                        </button>
+                        <button id="resetNavFilterBtn" class="btn-reset">
+                            <i class="fa fa-refresh mr-1"></i>重置
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="navTableContainer" class="overflow-x-auto relative">
+                <div id="navLoadingOverlay" class="absolute inset-0 bg-white/70 z-10 flex items-center justify-center hidden">
+                    <div class="text-center">
+                        <div class="loading-spinner mx-auto mb-4"></div>
+                        <p class="text-gray-500">正在加载净值数据...</p>
+                    </div>
+                </div>
+                <table class="min-w-full divide-y divide-gray-200 text-[13px]">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap sortable-header" data-nav-sort="代码">代码 <span class="sort-indicator"></span></th>
+                            <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap sortable-header" data-nav-sort="名称">名称 <span class="sort-indicator"></span></th>
+                            <th class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase whitespace-nowrap sortable-header" data-nav-sort="日期">日期 <span class="sort-indicator"></span></th>
+                            <th class="px-2 py-2 text-right text-xs font-medium text-gray-500 uppercase whitespace-nowrap sortable-header" data-nav-sort="净值">净值 <span class="sort-indicator"></span></th>
+                            <th class="px-2 py-2 text-center text-xs font-medium text-gray-500 uppercase whitespace-nowrap">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="navTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                </table>
+                <div id="navEmptyState" class="py-8 text-center hidden">
+                    <p class="text-gray-500">暂无净值数据</p>
+                </div>
+                <div id="navPagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 净值管理 Modal ========== -->
+    <div id="navModal" class="fixed inset-0 z-[60] hidden">
+        <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 relative">
+                <h3 id="navModalTitle" class="text-xl font-bold text-gray-800 mb-4">新增净值</h3>
+                <form id="navForm" class="space-y-4">
+                    <input type="hidden" id="navEditMode">
+                    <input type="hidden" id="navEditOrigCode">
+                    <input type="hidden" id="navEditOrigDate">
+                    <div class="grid grid-cols-1 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">代码 <span class="text-danger">*</span></label>
+                            <input type="text" id="navFormCode" list="navFormCodeList" required maxlength="50" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm" placeholder="输入或选择代码">
+                            <datalist id="navFormCodeList"></datalist>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">名称</label>
+                            <input type="text" id="navFormName" readonly class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 text-sm" placeholder="输入代码后自动获取">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">日期 <span class="text-danger">*</span></label>
+                            <input type="date" id="navFormDate" required class="date-input w-full">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">净值 <span class="text-danger">*</span></label>
+                            <input type="number" id="navFormValue" required step="0.0001" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm" placeholder="输入净值">
+                        </div>
+                    </div>
+                    <div id="navFormError" class="hidden bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded-lg text-sm"></div>
+                    <div class="flex justify-end space-x-3 pt-2">
+                        <button type="button" id="cancelNavBtn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">取消</button>
+                        <button type="submit" id="saveNavBtn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 text-sm">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 通用删除确认 Modal ========== -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
+                <i class="fa fa-exclamation-circle text-danger text-4xl mb-4"></i>
+                <h3 class="text-lg font-bold text-gray-800 mb-2">确认删除</h3>
+                <p id="deleteMessage" class="text-gray-600 mb-6"></p>
+                <div class="flex justify-center space-x-3">
+                    <button id="cancelDeleteBtn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
+                    <button id="confirmDeleteBtn" class="px-4 py-2 bg-danger text-white rounded-lg hover:bg-red-700">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 修改自己密码 Modal ========== -->
+    <div id="selfPasswordModal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 relative">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">修改密码</h3>
+                <form id="selfPasswordForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">新密码</label>
+                        <div class="relative">
+                            <input type="password" id="selfNewPassword" minlength="8" required class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+                            <button type="button" class="toggle-password absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600" data-target="selfNewPassword">
+                                <i class="fa fa-eye"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">密码长度至少为8位</p>
+                    </div>
+                    <div id="selfPasswordFormError" class="hidden bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded-lg text-sm"></div>
+                    <div class="flex justify-end space-x-3 pt-2">
+                        <button type="button" id="cancelSelfPasswordBtn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
+                        <button type="submit" id="saveSelfPasswordBtn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/filter-components.js"></script>
+    <script src="/static/js/admin-shared.js"></script>
+    <script src="/static/js/admin.js"></script>
+    <script src="/static/js/admin-nav.js"></script>
+    <script src="/static/js/admin-init.js"></script>
+</body>
+</html>

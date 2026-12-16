@@ -1,0 +1,22 @@
+[Unit]
+Description=Household Assets API Service
+After=network.target mysql.service mysqld.service mariadb.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/www/wwwroot/household-assets/backend
+EnvironmentFile=/www/wwwroot/household-assets/.env
+ExecStart=/www/wwwroot/household-assets/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 2
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# 安全加固
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

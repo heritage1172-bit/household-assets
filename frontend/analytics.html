@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <script>
+        (function(){var t=localStorage.getItem('authToken'),e=localStorage.getItem('tokenExpiresAt');if(!t||!e){window.location.replace('/login.html');return}var x=Number(e);if(!Number.isSafeInteger(x)||Date.now()>x){window.location.replace('/login.html')}})();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统计分析 - 数据分析</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <link href="/static/css/font-awesome.min.css" rel="stylesheet">
+    <script src="/static/js/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/static/css/flatpickr.min.css">
+    <script src="/static/js/flatpickr.min.js"></script>
+    <script src="/static/js/flatpickr-zh.js"></script>
+    <link rel="stylesheet" href="/static/css/shared.css">
+</head>
+<body class="bg-gray-50 font-inter">
+    <nav class="gradient-bg shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <div class="text-white"><i class="fa fa-line-chart text-2xl"></i></div>
+                    <h1 class="text-xl font-bold text-white">数据分析</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex space-x-1 md:space-x-3">
+                        <a href="/holdings.html" class="nav-link"><i class="fa fa-list-alt mr-1"></i>收益查询</a>
+                        <a href="/positions.html" class="nav-link"><i class="fa fa-pie-chart mr-1"></i>仓位查询</a>
+                        <a href="/transactions.html" class="nav-link"><i class="fa fa-search mr-1"></i>明细查询</a>
+                        <a href="/analytics.html" class="nav-link active"><i class="fa fa-file-text mr-1"></i>统计分析</a>
+                        <a href="/admin.html" class="nav-link" id="adminNavLink" style="display:none;"><i class="fa fa-cog mr-1"></i>后台管理</a>
+                    </div>
+                    <div id="userInfo" class="text-white text-sm">
+                        <i class="fa fa-user mr-1"></i><a href="#" id="usernameDisplay" class="text-white hover:bg-white/20 px-3 py-1.5 rounded-lg transition-colors duration-200 cursor-pointer inline-block"></a>
+                    </div>
+                    <button id="logoutBtn" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors duration-200">
+                        <i class="fa fa-sign-out mr-2"></i>退出登录
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ========== Tab 导航 ========== -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="flex border-b border-gray-200 overflow-x-auto" id="reportsTabBar">
+            <button class="tab-btn active" data-tab="incomeTrend"><i class="fa fa-line-chart mr-2"></i>收益趋势</button>
+            <button class="tab-btn" data-tab="allocation"><i class="fa fa-pie-chart mr-2"></i>配置比例</button>
+            <button class="tab-btn" data-tab="annualizedReturn"><i class="fa fa-percent mr-2"></i>年化收益</button>
+            <button class="tab-btn" data-tab="periodReturns"><i class="fa fa-calendar-check-o mr-2"></i>周期收益</button>
+            <button class="tab-btn" data-tab="taxStatistics"><i class="fa fa-calculator mr-2"></i>纳税统计</button>
+        </div>
+    </div>
+
+    <!-- ========== Tab 面板：收益趋势 ========== -->
+    <div class="tab-panel active" id="panel-incomeTrend">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-8 animate-fade-in">
+                <h2 class="text-xl font-semibold text-gray-800 mb-6 flex items-center">
+                    <i class="fa fa-line-chart text-primary mr-3"></i>最近20天日收益趋势
+                </h2>
+                <div class="h-80">
+                    <canvas id="dailyIncomeChart"></canvas>
+                </div>
+                <div id="chartLoading" class="py-12 text-center hidden">
+                    <div class="loading-spinner mx-auto mb-4"></div>
+                    <p class="text-gray-500">正在加载收益数据...</p>
+                </div>
+                <div id="chartError" class="py-12 text-center hidden">
+                    <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
+                    </div>
+                    <p class="text-red-500">加载收益数据时发生错误</p>
+                    <button id="chartRetry" class="mt-4 px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                        <i class="fa fa-refresh mr-2"></i>重试
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== Tab 面板：配置比例 ========== -->
+    <div class="tab-panel" id="panel-allocation">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-8 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
+                    <h2 class="text-xl font-semibold text-gray-800 flex items-center">
+                        <i class="fa fa-pie-chart text-primary mr-3"></i>配置类资产配置比例
+                    </h2>
+                    <div class="flex items-center space-x-3">
+                        <label class="text-sm text-gray-500 whitespace-nowrap">选择日期：</label>
+                        <input type="text" id="allocationDatePicker" class="date-input w-40" placeholder="选择日期">
+                    </div>
+                </div>
+
+                <!-- 饼图区域：含现金 / 不含现金 横向并排 -->
+                <div class="flex flex-row items-start gap-6 mb-6">
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-sm font-medium text-gray-600 text-center mb-2">含现金</h3>
+                        <div class="h-72">
+                            <canvas id="allocationChartWithCash"></canvas>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-sm font-medium text-gray-600 text-center mb-2">不含现金</h3>
+                        <div class="h-72">
+                            <canvas id="allocationChartWithoutCash"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 加载/错误/汇总表 -->
+                <div id="allocationLoading" class="py-12 text-center hidden">
+                    <div class="loading-spinner mx-auto mb-4"></div>
+                    <p class="text-gray-500">正在加载配置数据...</p>
+                </div>
+                <div id="allocationError" class="py-12 text-center hidden">
+                    <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
+                    </div>
+                    <p class="text-red-500" id="allocationErrorMsg">加载配置数据时发生错误</p>
+                    <button id="allocationRetry" class="mt-4 px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                        <i class="fa fa-refresh mr-2"></i>重试
+                    </button>
+                </div>
+                <div id="allocationTable" class="hidden">
+                    <p class="text-sm text-gray-500 mb-4" id="allocationTotal"></p>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- 当前配置比例 -->
+                        <div class="border border-gray-200 rounded-xl p-5 bg-white">
+                            <h3 class="text-base font-semibold text-gray-800 mb-4 flex items-center">
+                                <i class="fa fa-clipboard text-blue-500 mr-2"></i>当前配置比例
+                            </h3>
+                            <div id="allocationCurrentList" class="space-y-1"></div>
+                        </div>
+                        <!-- 还原现金配置比例 -->
+                        <div class="border border-blue-200 rounded-xl p-5 bg-blue-50/20">
+                            <h3 class="text-base font-semibold text-gray-800 mb-4 flex items-center">
+                                <i class="fa fa-balance-scale text-blue-600 mr-2"></i>还原现金配置比例
+                            </h3>
+                            <div class="bg-white rounded-lg p-3 mb-4 border border-gray-200 shadow-sm">
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="text-sm text-gray-700 font-medium">现金目标占比</label>
+                                    <span class="text-lg font-bold text-blue-600" id="cashTargetPct">15%</span>
+                                </div>
+                                <input type="range" id="cashSlider" min="0" max="100" value="15" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                                <div class="flex justify-between text-xs text-gray-400 mt-1">
+                                    <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+                                </div>
+                            </div>
+                            <div id="allocationRestoredList" class="space-y-1"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== Tab 面板：年化收益 ========== -->
+    <div class="tab-panel" id="panel-annualizedReturn">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <!-- 筛选条件 -->
+            <div class="filter-container rounded-xl p-4 mb-6 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-3 gap-3">
+                    <h2 class="text-xl font-semibold text-gray-800 flex items-center">
+                        <i class="fa fa-filter text-primary mr-3"></i>筛选条件
+                    </h2>
+                    <!-- 币种切换按钮 -->
+                    <div class="flex bg-gray-100 rounded-lg p-1" id="xirrCurrencyToggle">
+                        <button id="xirrRmbBtn" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-primary text-white shadow-sm" data-currency="人民币">人民币</button>
+                        <button id="xirrLocalBtn" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50" data-currency="本币">本币</button>
+                        <button id="xirrMarketBtn" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50" data-currency="市场">市场</button>
+                    </div>
+                </div>
+                <div class="flex flex-nowrap gap-3 w-full overflow-x-auto">
+                    <div class="flex-1 min-w-0 w-0 space-y-1.5">
+                        <label class="block text-sm font-medium text-gray-700">开始日期</label>
+                        <input type="text" id="xirrStartDate" class="date-input w-full" placeholder="不限（年初）">
+                    </div>
+                    <div class="flex-1 min-w-0 w-0 space-y-1.5">
+                        <label class="block text-sm font-medium text-gray-700">结束日期</label>
+                        <input type="text" id="xirrEndDate" class="date-input w-full" placeholder="不限（今天）">
+                    </div>
+                    <div class="flex-1 min-w-0 w-0 space-y-1.5">
+                        <label class="block text-sm font-medium text-gray-700">账户</label>
+                        <select id="xirrAccount" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm">
+                            <option value="">全部账户</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 min-w-0 w-0 space-y-1.5">
+                        <label class="block text-sm font-medium text-gray-700">持有人</label>
+                        <select id="xirrHolder" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm">
+                            <option value="">全部持有人</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 min-w-0 w-0 space-y-1.5">
+                        <label class="block text-sm font-medium text-gray-700">投资类型</label>
+                        <select id="xirrPortfolioType" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm">
+                            <option value="">全部类型</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 min-w-0 w-0 space-y-1.5">
+                        <label class="block text-sm font-medium text-gray-700">投资子类型</label>
+                        <select id="xirrPortfolioSubtype" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm">
+                            <option value="">全部子类型</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 min-w-0 w-0 space-y-1.5">
+                        <label class="block text-sm font-medium text-gray-700">关键词</label>
+                        <input type="text" id="xirrKeyword" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm" placeholder="搜索代码/名称">
+                    </div>
+                </div>
+                <div class="flex justify-center mt-4 space-x-3">
+                    <button id="xirrSearchBtn" class="btn-search">
+                        <i class="fa fa-search mr-2"></i>查询
+                    </button>
+                    <button id="xirrResetBtn" class="btn-reset">
+                        <i class="fa fa-refresh mr-2"></i>重置
+                    </button>
+                </div>
+            </div>
+
+            <!-- 计算结果 -->
+            <div id="xirrResultSection" class="hidden">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="stat-card rounded-xl p-6 text-center">
+                        <p class="text-sm font-medium text-gray-600 mb-1">年化收益率 (XIRR)</p>
+                        <p id="xirrRate" class="text-3xl font-bold text-primary">--</p>
+                    </div>
+                    <div class="stat-card rounded-xl p-6 text-center">
+                        <p class="text-sm font-medium text-gray-600 mb-1">期间总收益</p>
+                        <p id="xirrTotalReturn" class="text-3xl font-bold text-success">¥0</p>
+                    </div>
+                    <div class="stat-card rounded-xl p-6 text-center">
+                        <p class="text-sm font-medium text-gray-600 mb-1">现金流记录数</p>
+                        <p id="xirrCfCount" class="text-3xl font-bold text-gray-700">0</p>
+                    </div>
+                </div>
+
+                <!-- 现金流明细表 -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fa fa-list-alt text-primary mr-3"></i>现金流明细
+                    </h3>
+                    <div class="table-container" style="max-height:400px;">
+                        <table class="min-w-full divide-y divide-gray-200" style="table-layout:fixed;width:100%;">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase" style="width:55%;">日期</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase" style="width:45%;">金额 (¥)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="xirrCfBody" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 加载状态 -->
+            <div id="xirrLoading" class="py-12 text-center hidden">
+                <div class="loading-spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">正在计算年化收益率...</p>
+                <p class="text-gray-400 text-sm mt-2">数据量较大时可能需要几秒钟</p>
+            </div>
+
+            <!-- 错误状态 -->
+            <div id="xirrError" class="py-12 text-center hidden">
+                <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
+                </div>
+                <p class="text-red-500" id="xirrErrorMsg">计算年化收益率时发生错误</p>
+                <button id="xirrRetryBtn" class="mt-4 px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                    <i class="fa fa-refresh mr-2"></i>重试
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== Tab 面板：周期收益 ========== -->
+    <div class="tab-panel" id="panel-periodReturns">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <!-- 控制栏 -->
+            <div class="filter-container rounded-xl p-4 mb-6 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-sm font-semibold text-gray-700 whitespace-nowrap"><i class="fa fa-clock-o text-primary mr-1"></i>周期粒度</span>
+                        <div class="flex bg-gray-100 rounded-lg p-1" id="periodGranularityToggle">
+                            <button class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-primary text-white shadow-sm" data-period="year">按年</button>
+                            <button class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50" data-period="month">按月</button>
+                            <button class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50" data-period="week">按周</button>
+                        </div>
+                        <select id="periodYearSelect" class="px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm" style="display:none;"></select>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="text-sm font-semibold text-gray-700 whitespace-nowrap"><i class="fa fa-money text-primary mr-1"></i>币种</span>
+                        <div class="flex bg-gray-100 rounded-lg p-1" id="periodCurrencyToggle">
+                            <button class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-primary text-white shadow-sm" data-currency="人民币">人民币</button>
+                            <button class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50" data-currency="本币">本币</button>
+                            <button class="px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50" data-currency="市场">市场</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 内容区（动态渲染） -->
+            <div id="periodReturnsContent"></div>
+
+            <!-- 加载状态 -->
+            <div id="periodLoading" class="py-12 text-center hidden">
+                <div class="loading-spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">正在加载周期收益数据...</p>
+            </div>
+
+            <!-- 错误状态 -->
+            <div id="periodError" class="py-12 text-center hidden">
+                <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
+                </div>
+                <p class="text-red-500" id="periodErrorMsg">加载周期收益数据时发生错误</p>
+                <button id="periodRetryBtn" class="mt-4 px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                    <i class="fa fa-refresh mr-2"></i>重试
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== Tab 面板：纳税统计 ========== -->
+    <div class="tab-panel" id="panel-taxStatistics">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="filter-container rounded-xl p-4 mb-6 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-end gap-4">
+                    <div class="w-full sm:w-48">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">纳税年度</label>
+                        <select id="taxYearSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm"></select>
+                    </div>
+                    <div class="w-full sm:w-64">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">账户</label>
+                        <select id="taxAccountSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                            <option value="">全部账户</option>
+                        </select>
+                    </div>
+                    <div class="w-full sm:w-64">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">持有人</label>
+                        <select id="taxHolderSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                            <option value="">全部持有人</option>
+                        </select>
+                    </div>
+                    <button id="taxSearchBtn" class="btn-search"><i class="fa fa-search mr-2"></i>查询</button>
+                    <button id="taxResetBtn" class="btn-reset"><i class="fa fa-refresh mr-2"></i>重置</button>
+                </div>
+            </div>
+
+            <div id="taxInvalidWarning" class="hidden mb-6 bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg text-sm"></div>
+            <div id="taxStatisticsContent"></div>
+
+            <div id="taxLoading" class="py-12 text-center hidden">
+                <div class="loading-spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">正在计算纳税统计...</p>
+            </div>
+
+            <div id="taxError" class="py-12 text-center hidden">
+                <div class="bg-red-100 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa fa-exclamation-triangle text-red-400 text-3xl"></i>
+                </div>
+                <p class="text-red-500" id="taxErrorMsg">加载纳税统计时发生错误</p>
+                <button id="taxRetryBtn" class="mt-4 px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors duration-200">
+                    <i class="fa fa-refresh mr-2"></i>重试
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 修改自己密码 Modal ========== -->
+    <div id="selfPasswordModal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-backdrop absolute inset-0 bg-black/50"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 relative">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">修改密码</h3>
+                <form id="selfPasswordForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">新密码</label>
+                        <div class="relative">
+                            <input type="password" id="selfNewPassword" minlength="8" required class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
+                            <button type="button" class="toggle-password absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600" data-target="selfNewPassword">
+                                <i class="fa fa-eye"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">密码长度至少为8位</p>
+                    </div>
+                    <div id="selfPasswordFormError" class="hidden bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded-lg text-sm"></div>
+                    <div class="flex justify-end space-x-3 pt-2">
+                        <button type="button" id="cancelSelfPasswordBtn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
+                        <button type="submit" id="saveSelfPasswordBtn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/filter-components.js"></script>
+    <script>
+    (function() {
+        requireAuth();
+        document.getElementById('usernameDisplay').textContent = getUsername() || '';
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+        if (isAdmin()) {
+            document.getElementById('adminNavLink').style.display = '';
+        }
+
+        // ---------------------- 标签页切换 ----------------------
+        document.getElementById('reportsTabBar').addEventListener('click', function(e) {
+            var btn = e.target.closest('.tab-btn');
+            if (!btn) return;
+            var tabName = btn.dataset.tab;
+
+            // 更新按钮状态
+            document.querySelectorAll('#reportsTabBar .tab-btn').forEach(function(b) {
+                b.classList.remove('active');
+            });
+            btn.classList.add('active');
+
+            // 更新面板显示
+            document.querySelectorAll('.tab-panel').forEach(function(p) {
+                p.classList.remove('active');
+            });
+            var panel = document.getElementById('panel-' + tabName);
+            if (panel) panel.classList.add('active');
+
+            // 切换到配置比例时加载数据
+            if (tabName === 'allocation') {
+                loadAllocationData();
+            }
+            // 切换到年化收益时初始化
+            if (tabName === 'annualizedReturn') {
+                initAnnualizedReturnTab();
+            }
+            // 切换到周期收益时初始化
+            if (tabName === 'periodReturns') {
+                initPeriodReturnsTab();
+            }
+            // 切换到纳税统计时初始化
+            if (tabName === 'taxStatistics') {
+                initTaxStatisticsTab();
+            }
+        });
+
+        // 密码显示/隐藏切换
+        document.addEventListener('click', function(e) {
+            var toggleBtn = e.target.closest('.toggle-password');
+            if (!toggleBtn) return;
+            var input = document.getElementById(toggleBtn.dataset.target);
+            if (!input) return;
+            var icon = toggleBtn.querySelector('i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (icon) { icon.classList.remove('fa-eye'); icon.classList.add('fa-eye-slash'); }
+            } else {
+                input.type = 'password';
+                if (icon) { icon.classList.remove('fa-eye-slash'); icon.classList.add('fa-eye'); }
+            }
+        });
+
+        // 点击用户名修改密码
+        document.getElementById('usernameDisplay').addEventListener('click', function(e) {
+            e.preventDefault();
+            document.getElementById('selfPasswordModal').classList.remove('hidden');
+        });
+        document.getElementById('cancelSelfPasswordBtn').addEventListener('click', function() {
+            document.getElementById('selfPasswordModal').classList.add('hidden');
+        });
+        document.getElementById('selfPasswordForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            var errorEl = document.getElementById('selfPasswordFormError');
+            errorEl.classList.add('hidden');
+            var newPassword = document.getElementById('selfNewPassword').value;
+            if (newPassword.length < 8) {
+                errorEl.textContent = '新密码长度至少为8位';
+                errorEl.classList.remove('hidden'); return;
+            }
+            try {
+                var res = await changeSelfPassword(newPassword);
+                if (res.success) {
+                    document.getElementById('selfPasswordModal').classList.add('hidden');
+                    alert('密码修改成功');
+                } else {
+                    throw new Error(res.message || '密码修改失败');
+                }
+            } catch (err) {
+                errorEl.textContent = err.message || '修改失败';
+                errorEl.classList.remove('hidden');
+            }
+        });
+
+        // ---------------------- 收益趋势 ----------------------
+        let incomeChart = null;
+
+        async function loadIncomeChart() {
+            try {
+                document.getElementById('chartLoading').classList.remove('hidden');
+                document.getElementById('chartError').classList.add('hidden');
+
+                const endDate = new Date();
+                const startDate = new Date();
+                startDate.setDate(startDate.getDate() - 30);
+
+                const requestBody = {
+                    start_date: formatDate(startDate.toISOString().split('T')[0]),
+                    end_date: formatDate(endDate.toISOString().split('T')[0]),
+                    currency: '人民币'
+                };
+
+                const response = await fetchWithErrorHandling('/api/daily-收益', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const data = await parseResponse(response);
+
+                if (data.success && data.data) {
+                    drawIncomeChart(data.data);
+                } else {
+                    document.getElementById('chartError').classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('加载收益数据错误:', error);
+                document.getElementById('chartError').classList.remove('hidden');
+            } finally {
+                document.getElementById('chartLoading').classList.add('hidden');
+            }
+        }
+
+        function formatDate(dateString, format = 'yyyy-mm-dd') {
+            if (!dateString) return '-';
+            try {
+                const date = new Date(dateString);
+                if (isNaN(date.getTime())) return dateString;
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return format === 'mm-dd' ? `${month}-${day}` : `${year}-${month}-${day}`;
+            } catch (error) {
+                return dateString;
+            }
+        }
+
+        function drawIncomeChart(data) {
+            const ctx = document.getElementById('dailyIncomeChart').getContext('2d');
+            const dates = data.map(item => formatDate(item.date, 'mm-dd'));
+            const values = data.map(item => {
+                const value = parseFloat(item.收益);
+                return isNaN(value) ? 0 : value;
+            });
+
+            if (incomeChart) {
+                incomeChart.destroy();
+            }
+
+            incomeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '日收益',
+                        data: values,
+                        backgroundColor: 'rgba(30, 64, 175, 0.8)',
+                        borderColor: 'rgba(30, 64, 175, 1)',
+                        borderWidth: 1,
+                        tension: 4,
+                        fill: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function (context) {
+                                    const value = context.raw;
+                                    return `收益: ¥ ${Math.round(value).toLocaleString()}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function (value) {
+                                    return '¥ ' + Math.round(value).toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.getElementById('chartRetry').addEventListener('click', loadIncomeChart);
+        loadIncomeChart();
+
+        // ---------------------- 配置比例 ----------------------
+        let allocationChartWithCash = null;
+        let allocationChartWithoutCash = null;
+        let allocationPicker = null;
+
+        // 配置比例日期选择器 — 异步获取数据库最大日期作为默认值
+        (async function() {
+            var defaultDate = 'today';
+            var maxDate = 'today';
+
+            try {
+                var datesResp = await getAvailableDates();
+                if (datesResp && datesResp.success && datesResp.data && datesResp.data.length > 0) {
+                    // 数据库降序排列，第一个即为最新日期
+                    defaultDate = datesResp.data[0];
+                    maxDate = datesResp.data[0];
+                }
+            } catch (e) {
+                console.error('获取可用日期失败，使用 today 作为默认值:', e);
+            }
+
+            allocationPicker = createDatePicker('#allocationDatePicker', {
+                restrictToTradeDates: false,
+                defaultDate: defaultDate,
+                maxDate: maxDate,
+                onChange: function(dateStr) {
+                    loadAllocationData(dateStr);
+                },
+                onReady: function() {
+                    // 初始化完成后，如果当前已在配置比例 Tab，立即加载数据
+                    var dateEl = document.getElementById('allocationDatePicker');
+                    var selectedDate = dateEl ? dateEl.value : '';
+                    if (selectedDate && document.getElementById('panel-allocation').classList.contains('active')) {
+                        loadAllocationData(selectedDate);
+                    }
+                }
+            });
+        })();
+
+        async function loadAllocationData(dateStr) {
+            var loadingEl = document.getElementById('allocationLoading');
+            var errorEl = document.getElementById('allocationError');
+            var tableEl = document.getElementById('allocationTable');
+
+            try {
+                loadingEl.classList.remove('hidden');
+                errorEl.classList.add('hidden');
+                tableEl.classList.add('hidden');
+
+                var queryDate = dateStr || (allocationPicker ? allocationPicker.selectedDates[0] : null);
+                if (!queryDate) {
+                    loadingEl.classList.add('hidden');
+                    return;
+                }
+                var dateFormatted = formatDate(queryDate);
+
+                const response = await fetchWithErrorHandling('/api/reports/allocation', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date: dateFormatted })
+                });
+
+                const data = await parseResponse(response);
+
+                if (data.success && data.data && data.data.allocations_with_cash && data.data.allocations_with_cash.length > 0) {
+                    renderAllocationCharts(data.data);
+                    renderAllocationBoxes(data.data);
+                    tableEl.classList.remove('hidden');
+                } else {
+                    document.getElementById('allocationErrorMsg').textContent = data.message || '所选日期无数据';
+                    errorEl.classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('加载配置比例数据错误:', error);
+                document.getElementById('allocationErrorMsg').textContent = '加载配置数据时发生错误';
+                errorEl.classList.remove('hidden');
+            } finally {
+                loadingEl.classList.add('hidden');
+            }
+        }
+
+        // 配色方案
+        const ALLOCATION_COLORS = [
+            'rgba(30, 64, 175, 0.85)',
+            'rgba(34, 197, 94, 0.85)',
+            'rgba(249, 115, 22, 0.85)',
+            'rgba(239, 68, 68, 0.85)',
+            'rgba(168, 85, 247, 0.85)',
+            'rgba(6, 182, 212, 0.85)',
+            'rgba(234, 179, 8, 0.85)',
+            'rgba(236, 72, 153, 0.85)',
+            'rgba(107, 114, 128, 0.85)',
+            'rgba(75, 85, 99, 0.85)',
+        ];
+        const ALLOCATION_BORDER_COLORS = ALLOCATION_COLORS.map(c => c.replace('0.85', '1'));
+
+        function renderAllocationChart(canvasId, allocations, chartRef) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+
+            if (chartRef.instance) {
+                chartRef.instance.destroy();
+            }
+
+            chartRef.instance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: allocations.map(a => a.资产配置),
+                    datasets: [{
+                        data: allocations.map(a => a.总金额),
+                        backgroundColor: ALLOCATION_COLORS.slice(0, allocations.length),
+                        borderColor: ALLOCATION_BORDER_COLORS.slice(0, allocations.length),
+                        borderWidth: 2,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                usePointStyle: true,
+                                font: { size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.raw;
+                                    const total = context.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                    const pct = total > 0 ? (value / total * 100).toFixed(1) : 0;
+                                    return `${context.label}: ¥ ${Math.round(value).toLocaleString()} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderAllocationCharts(data) {
+            renderAllocationChart('allocationChartWithCash', data.allocations_with_cash,
+                { get instance() { return allocationChartWithCash; }, set instance(v) { allocationChartWithCash = v; } });
+            renderAllocationChart('allocationChartWithoutCash', data.allocations_without_cash,
+                { get instance() { return allocationChartWithoutCash; }, set instance(v) { allocationChartWithoutCash = v; } });
+        }
+
+        // 存储当前配置数据以便现金滑块调整时重新计算
+        let currentAllocationData = null;
+
+        // 颜色类名列表（用于资产前的小方块）
+        const ALLOCATION_COLOR_CLASSES = [
+            'text-blue-600', 'text-green-600', 'text-orange-600', 'text-red-600',
+            'text-purple-600', 'text-cyan-600', 'text-yellow-600', 'text-pink-600',
+            'text-gray-600', 'text-slate-600'
+        ];
+
+        // 渲染两个配置比例列表框
+        function renderAllocationBoxes(data) {
+            currentAllocationData = data;
+
+            // 汇总信息行 — 日期与选择器保持一致
+            document.getElementById('allocationTotal').textContent =
+                '日期：' + data.date +
+                '  |  总金额(含现金)：¥ ' + Math.round(data.total_amount_with_cash).toLocaleString() +
+                '  |  总金额(不含现金)：¥ ' + Math.round(data.total_amount_without_cash).toLocaleString();
+
+            // 渲染当前配置比例（左框）
+            renderCurrentList(data);
+
+            // 渲染还原现金配置比例（右框），默认现金 15%
+            var cashPct = parseInt(document.getElementById('cashSlider').value) || 15;
+            renderRestoredList(data, cashPct);
+        }
+
+        // 渲染当前配置比例列表
+        function renderCurrentList(data) {
+            var container = document.getElementById('allocationCurrentList');
+            var items = data.allocations_with_cash;
+
+            if (!items || items.length === 0) {
+                container.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">暂无数据</p>';
+                return;
+            }
+
+            var total = data.total_amount_with_cash;
+
+            container.innerHTML = items.map(function(a, i) {
+                var colorClass = ALLOCATION_COLOR_CLASSES[i % ALLOCATION_COLOR_CLASSES.length];
+                var pct = total > 0 ? (a.总金额 / total * 100).toFixed(1) : '0.0';
+                return '<div class="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">' +
+                    '<div class="flex items-center min-w-0 flex-1 mr-2">' +
+                        '<i class="fa fa-square ' + colorClass + ' mr-2 flex-shrink-0 text-xs"></i>' +
+                        '<span class="text-sm text-gray-700 truncate">' + escapeHtml(a.资产配置) + '</span>' +
+                    '</div>' +
+                    '<div class="flex items-center space-x-3 flex-shrink-0">' +
+                        '<span class="text-xs text-gray-500 font-mono w-28 text-right">¥ ' + Math.round(a.总金额).toLocaleString() + '</span>' +
+                        '<span class="text-sm font-semibold text-gray-800 w-14 text-right">' + pct + '%</span>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        // 计算还原后的配置比例
+        function computeRestoredAllocation(data, cashTargetPct) {
+            var cashTarget = cashTargetPct / 100;
+            var totalWithoutCash = data.total_amount_without_cash;
+            var currentCash = data.total_amount_with_cash - totalWithoutCash;
+
+            // 不含现金资产总额为 0 时的保护
+            if (totalWithoutCash <= 0) {
+                return {
+                    items: [{
+                        资产配置: '现金',
+                        总金额: data.total_amount_with_cash,
+                        占比: '100.0',
+                        isCash: true,
+                        cashGap: 0
+                    }],
+                    newTotal: data.total_amount_with_cash,
+                    cashGap: 0
+                };
+            }
+
+            // 边界：现金 100% — 非现金资产占比全部归零
+            if (cashTarget >= 1) {
+                var items = [{
+                    资产配置: '现金',
+                    总金额: currentCash,
+                    占比: '100.0',
+                    isCash: true,
+                    cashGap: 0
+                }];
+                // 非现金资产以实际金额显示，占比归零
+                data.allocations_without_cash.forEach(function(a) {
+                    items.push({
+                        资产配置: a.资产配置,
+                        总金额: a.总金额,
+                        占比: '0.0',
+                        isCash: false
+                    });
+                });
+                return { items: items, newTotal: totalWithoutCash, cashGap: 0 - currentCash };
+            }
+
+            // 以目标现金占比反推新的总金额
+            var newTotal = totalWithoutCash / (1 - cashTarget);
+            var targetCashAmount = newTotal * cashTarget;
+            var cashGap = targetCashAmount - currentCash;
+
+            // 非现金资产：金额不变，占比按新总额重算
+            var items = data.allocations_without_cash.map(function(a) {
+                return {
+                    资产配置: a.资产配置,
+                    总金额: a.总金额,
+                    占比: newTotal > 0 ? (a.总金额 / newTotal * 100).toFixed(1) : '0.0',
+                    isCash: false
+                };
+            });
+
+            // 现金放在最前面（cashTarget > 0 且 < 1）
+            if (cashTarget > 0) {
+                items.unshift({
+                    资产配置: '现金',
+                    总金额: targetCashAmount,
+                    占比: (cashTarget * 100).toFixed(1),
+                    isCash: true,
+                    cashGap: cashGap
+                });
+            }
+
+            return {
+                items: items,
+                newTotal: newTotal,
+                cashGap: cashGap
+            };
+        }
+
+        // 渲染还原现金配置比例列表
+        function renderRestoredList(data, cashTargetPct) {
+            var container = document.getElementById('allocationRestoredList');
+            // 更新现金占比显示
+            document.getElementById('cashTargetPct').textContent = cashTargetPct + '%';
+
+            var restored = computeRestoredAllocation(data, cashTargetPct);
+            var items = restored.items;
+
+            if (!items || items.length === 0) {
+                container.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">暂无数据</p>';
+                return;
+            }
+
+            container.innerHTML = items.map(function(a, i) {
+                var colorClass = ALLOCATION_COLOR_CLASSES[i % ALLOCATION_COLOR_CLASSES.length];
+                var amountHtml = '¥ ' + Math.round(a.总金额).toLocaleString();
+                var pctHtml = a.占比 + '%';
+
+                // 现金行额外显示调整提示
+                var gapHtml = '';
+                if (a.isCash && a.cashGap !== undefined && a.cashGap !== 0) {
+                    var sign = a.cashGap > 0 ? '+' : '';
+                    var gapColor = a.cashGap > 0 ? 'text-red-600' : 'text-green-600';
+                    gapHtml = ' <span class="' + gapColor + ' text-xs">(' + sign + '¥ ' + Math.round(Math.abs(a.cashGap)).toLocaleString() + ')</span>';
+                }
+
+                return '<div class="flex items-center justify-between py-2 border-b border-blue-100 last:border-0">' +
+                    '<div class="flex items-center min-w-0 flex-1 mr-2">' +
+                        '<i class="fa fa-square ' + colorClass + ' mr-2 flex-shrink-0 text-xs"></i>' +
+                        '<span class="text-sm text-gray-700 truncate">' + escapeHtml(a.资产配置) + '</span>' +
+                        (a.isCash ? gapHtml : '') +
+                    '</div>' +
+                    '<div class="flex items-center space-x-3 flex-shrink-0">' +
+                        '<span class="text-xs text-gray-500 font-mono w-28 text-right">' + amountHtml + '</span>' +
+                        '<span class="text-sm font-semibold text-blue-700 w-14 text-right">' + pctHtml + '</span>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // 重试按钮
+        document.getElementById('allocationRetry').addEventListener('click', function() {
+            loadAllocationData();
+        });
+
+        // 现金占比滑块
+        document.getElementById('cashSlider').addEventListener('input', function() {
+            var cashPct = parseInt(this.value) || 15;
+            document.getElementById('cashTargetPct').textContent = cashPct + '%';
+            if (currentAllocationData) {
+                renderRestoredList(currentAllocationData, cashPct);
+            }
+        });
+
+        // ---------------------- 年化收益 ----------------------
+        var xirrFiltersLoaded = false;
+        var xirrRefreshTimer = null;  // 防抖定时器，避免 onChange + onClose 双重触发
+        var xirrCurrency = '人民币';   // 币种模式：人民币（默认）或 本币
+
+        function initAnnualizedReturnTab() {
+            if (xirrFiltersLoaded) return;
+            xirrFiltersLoaded = true;
+
+            var today = new Date().toISOString().split('T')[0];
+            var yearStart = new Date().getFullYear() + '-01-01';
+
+            // 统一的日期变化处理（带防抖，避免 flatpickr onChange/onClose/native change 多重触发）
+            function onDateChange(source) {
+                console.log('[XIRR筛选] 日期变化触发, source=', source);
+                clearTimeout(xirrRefreshTimer);
+                xirrRefreshTimer = setTimeout(function() {
+                    refreshXirrDropdowns('date');
+                }, 100);
+            }
+
+            createDatePicker('#xirrStartDate', {
+                restrictToTradeDates: false,
+                allowInput: true,
+                defaultDate: yearStart,
+                maxDate: 'today',
+                onChange: function(dateStr) {
+                    console.log('[XIRR筛选] startDate flatpickr onChange, dateStr=', dateStr);
+                    onDateChange('start-onChange');
+                },
+                onClose: function() {
+                    console.log('[XIRR筛选] startDate flatpickr onClose');
+                    onDateChange('start-onClose');
+                },
+                onReady: function() {
+                    console.log('[XIRR筛选] startDate flatpickr 初始化完成');
+                }
+            });
+            createDatePicker('#xirrEndDate', {
+                restrictToTradeDates: false,
+                allowInput: true,
+                defaultDate: today,
+                maxDate: 'today',
+                onChange: function(dateStr) {
+                    console.log('[XIRR筛选] endDate flatpickr onChange, dateStr=', dateStr);
+                    onDateChange('end-onChange');
+                },
+                onClose: function() {
+                    console.log('[XIRR筛选] endDate flatpickr onClose');
+                    onDateChange('end-onClose');
+                },
+                onReady: function() {
+                    console.log('[XIRR筛选] endDate flatpickr 初始化完成');
+                }
+            });
+
+            // 原生 change 事件兜底 — 手动输入后 blur/Enter 时 flatpickr 可能不触发 onChange
+            document.getElementById('xirrStartDate').addEventListener('change', function() {
+                console.log('[XIRR筛选] startDate 原生 change 事件');
+                onDateChange('start-native');
+            });
+            document.getElementById('xirrEndDate').addEventListener('change', function() {
+                console.log('[XIRR筛选] endDate 原生 change 事件');
+                onDateChange('end-native');
+            });
+
+            // 投资类型变化 → 联动子类型/账户/持有人
+            document.getElementById('xirrPortfolioType').addEventListener('change', function() {
+                refreshXirrDropdowns('xirrPortfolioType');
+            });
+            // 投资子类型变化 → 联动账户/持有人
+            document.getElementById('xirrPortfolioSubtype').addEventListener('change', function() {
+                refreshXirrDropdowns('xirrPortfolioSubtype');
+            });
+            // 账户变化 → 联动持有人
+            document.getElementById('xirrAccount').addEventListener('change', function() {
+                refreshXirrDropdowns('xirrAccount');
+            });
+            // 持有人变化 → 联动账户
+            document.getElementById('xirrHolder').addEventListener('change', function() {
+                refreshXirrDropdowns('xirrHolder');
+            });
+
+            // 初始加载筛选选项
+            refreshXirrDropdowns(null);
+
+            // 绑定查询/重置事件
+            document.getElementById('xirrSearchBtn').addEventListener('click', computeAnnualizedReturn);
+            document.getElementById('xirrResetBtn').addEventListener('click', resetXirrFilters);
+            document.getElementById('xirrRetryBtn').addEventListener('click', computeAnnualizedReturn);
+
+            // 币种切换按钮
+            document.getElementById('xirrRmbBtn').addEventListener('click', function() {
+                if (xirrCurrency === '人民币') return;
+                updateXirrCurrencyStyle('人民币');
+                xirrCurrency = '人民币';
+                computeAnnualizedReturn();
+            });
+            document.getElementById('xirrLocalBtn').addEventListener('click', function() {
+                if (xirrCurrency === '本币') return;
+                updateXirrCurrencyStyle('本币');
+                xirrCurrency = '本币';
+                computeAnnualizedReturn();
+            });
+            document.getElementById('xirrMarketBtn').addEventListener('click', function() {
+                if (xirrCurrency === '市场') return;
+                updateXirrCurrencyStyle('市场');
+                xirrCurrency = '市场';
+                computeAnnualizedReturn();
+            });
+        }
+
+        /**
+         * 更新币种/市场切换按钮样式
+         */
+        function updateXirrCurrencyStyle(currency) {
+            var rmbBtn = document.getElementById('xirrRmbBtn');
+            var localBtn = document.getElementById('xirrLocalBtn');
+            var marketBtn = document.getElementById('xirrMarketBtn');
+            var activeClass = 'px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-primary text-white shadow-sm';
+            var inactiveClass = 'px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50';
+            rmbBtn.className = currency === '人民币' ? activeClass : inactiveClass;
+            localBtn.className = currency === '本币' ? activeClass : inactiveClass;
+            marketBtn.className = currency === '市场' ? activeClass : inactiveClass;
+        }
+
+        /**
+         * 核心：根据当前所有筛选条件动态刷新下拉选项
+         * @param {string|null} changedField - 触发变化的字段 ID，'date' 表示日期变化，null 表示初始加载
+         */
+        async function refreshXirrDropdowns(changedField) {
+            var startEl = document.getElementById('xirrStartDate');
+            var endEl = document.getElementById('xirrEndDate');
+            var startDate = normalizeDateInput(startEl ? startEl.value : '');
+            var endDate = normalizeDateInput(endEl ? endEl.value : '');
+            var portfolioType = document.getElementById('xirrPortfolioType').value;
+            var portfolioSubtype = document.getElementById('xirrPortfolioSubtype').value;
+
+            console.log('[XIRR筛选] refreshXirrDropdowns 触发, changedField=', changedField,
+                        'startDate=', startDate, 'endDate=', endDate,
+                        'portfolioType=', portfolioType, 'portfolioSubtype=', portfolioSubtype);
+
+            // 筛选源变化时，清除下游选择（防止残留已失效的值）
+            if (changedField === 'date' || changedField === 'xirrPortfolioType') {
+                // 日期或投资类型变化 → 重置子类型、账户、持有人
+                if (changedField !== 'xirrPortfolioSubtype') document.getElementById('xirrPortfolioSubtype').value = '';
+                if (changedField !== 'xirrAccount') document.getElementById('xirrAccount').value = '';
+                if (changedField !== 'xirrHolder') document.getElementById('xirrHolder').value = '';
+            }
+            if (changedField === 'xirrPortfolioSubtype') {
+                // 子类型变化 → 重置账户、持有人
+                if (changedField !== 'xirrAccount') document.getElementById('xirrAccount').value = '';
+                if (changedField !== 'xirrHolder') document.getElementById('xirrHolder').value = '';
+            }
+            if (changedField === 'xirrAccount') {
+                document.getElementById('xirrHolder').value = '';
+            }
+            if (changedField === 'xirrHolder') {
+                document.getElementById('xirrAccount').value = '';
+            }
+
+            try {
+                var data = null;
+
+                // 优先使用日期范围查询（两个日期都填写时）
+                if (startDate && endDate) {
+                    console.log('[XIRR筛选] 调用 getFiltersByDateRange:', startDate, endDate);
+                    if (typeof getFiltersByDateRange === 'function') {
+                        try {
+                            var resp = await getFiltersByDateRange(startDate, endDate, portfolioType, portfolioSubtype, '人民币');
+                            console.log('[XIRR筛选] getFiltersByDateRange 响应:', resp);
+                            if (resp.success && resp.data) {
+                                data = resp.data;
+                            }
+                        } catch (rangeErr) {
+                            console.warn('[XIRR筛选] getFiltersByDateRange 失败，回退到 init:', rangeErr);
+                        }
+                    } else {
+                        console.error('[XIRR筛选] getFiltersByDateRange 未定义，请刷新页面清除缓存');
+                    }
+                }
+
+                // 日期范围无数据或日期不完整时，回退到 init 全量数据
+                if (!data && typeof getInitData === 'function') {
+                    console.log('[XIRR筛选] 回退到 getInitData');
+                    try {
+                        var initResp = await getInitData();
+                        console.log('[XIRR筛选] getInitData 响应:', initResp ? initResp.success : null,
+                                    'portfolio_types:', initResp && initResp.data ? initResp.data.portfolio_types : null);
+                        if (initResp.success && initResp.data) {
+                            data = initResp.data;
+                        }
+                    } catch (initErr) {
+                        console.error('[XIRR筛选] getInitData 失败:', initErr);
+                    }
+                }
+
+                if (data) {
+                    console.log('[XIRR筛选] 填充下拉框, accounts:', (data.accounts || []).length,
+                                'holders:', (data.holders || []).length,
+                                'types:', (data.portfolio_types || []).length,
+                                'subtypes:', (data.portfolio_subtypes || []).length);
+                    // 填充各下拉框（跳过触发变化的字段，避免闪烁/重置用户正在操作的值）
+                    if (changedField !== 'xirrAccount') {
+                        fillFilterSelect(document.getElementById('xirrAccount'), data.accounts || [], '全部账户');
+                    }
+                    if (changedField !== 'xirrHolder') {
+                        fillFilterSelect(document.getElementById('xirrHolder'), data.holders || [], '全部持有人');
+                    }
+                    if (changedField !== 'xirrPortfolioType') {
+                        fillFilterSelect(document.getElementById('xirrPortfolioType'), data.portfolio_types || [], '全部类型');
+                    }
+                    if (changedField !== 'xirrPortfolioSubtype') {
+                        fillFilterSelect(document.getElementById('xirrPortfolioSubtype'), data.portfolio_subtypes || [], '全部子类型');
+                    }
+                }
+            } catch (err) {
+                console.error('[XIRR筛选] 刷新失败:', err);
+            }
+        }
+
+        // 标准化日期输入 — 与 admin-trades.js 保持一致，支持 20260101、2026/1/1 等格式
+        function normalizeDateInput(raw) {
+            if (!raw || !raw.trim()) return '';
+            var s = raw.trim();
+            if (/^\d{8}$/.test(s)) {
+                return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+            }
+            var parts = s.split(/[-/]/);
+            if (parts.length === 3) {
+                var y = parts[0], m = parts[1], d = parts[2];
+                if (y.length === 4 && m.length >= 1 && m.length <= 2 && d.length >= 1 && d.length <= 2) {
+                    return y + '-' + m.padStart(2, '0') + '-' + d.padStart(2, '0');
+                }
+            }
+            return s;
+        }
+
+        async function computeAnnualizedReturn() {
+            var resultSection = document.getElementById('xirrResultSection');
+            var loadingEl = document.getElementById('xirrLoading');
+            var errorEl = document.getElementById('xirrError');
+
+            try {
+                resultSection.classList.add('hidden');
+                errorEl.classList.add('hidden');
+                loadingEl.classList.remove('hidden');
+
+                var startDate = normalizeDateInput(document.getElementById('xirrStartDate').value) || null;
+                var endDate = normalizeDateInput(document.getElementById('xirrEndDate').value) || null;
+                var account = document.getElementById('xirrAccount').value || null;
+                var holder = document.getElementById('xirrHolder').value || null;
+                var portfolioType = document.getElementById('xirrPortfolioType').value || null;
+                var portfolioSubtype = document.getElementById('xirrPortfolioSubtype').value || null;
+                var keyword = document.getElementById('xirrKeyword').value.trim() || null;
+
+                var requestBody = {};
+                if (startDate) requestBody.start_date = startDate;
+                if (endDate) requestBody.end_date = endDate;
+                if (account) requestBody.account = account;
+                if (holder) requestBody.holder = holder;
+                if (portfolioType) requestBody.portfolioType = portfolioType;
+                if (portfolioSubtype) requestBody.portfolioSubtype = portfolioSubtype;
+                if (keyword) requestBody.keyword = keyword;
+                if (xirrCurrency === '本币') requestBody.currency = '本币';
+                if (xirrCurrency === '市场') requestBody.currency = '市场';
+
+                var response = await fetchWithErrorHandling('/api/reports/annualized-return', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                var data = await parseResponse(response);
+
+                if (data.success && data.data) {
+                    renderXirrResult(data.data);
+                } else {
+                    document.getElementById('xirrErrorMsg').textContent = data.message || '计算失败';
+                    errorEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('计算年化收益率错误:', err);
+                document.getElementById('xirrErrorMsg').textContent = '计算年化收益率时发生错误: ' + (err.message || '');
+                errorEl.classList.remove('hidden');
+            } finally {
+                loadingEl.classList.add('hidden');
+            }
+        }
+
+        function renderXirrResult(data) {
+            // 本币模式：多币种分别展示
+            if (data.currency === '本币' && data.results) {
+                renderXirrLocalResults(data);
+                return;
+            }
+            // 市场模式：多市场分别展示
+            if (data.currency === '市场' && data.results) {
+                renderXirrMarketResults(data);
+                return;
+            }
+            // 人民币模式：单一结果展示（原有逻辑）
+            renderXirrRmbResult(data);
+        }
+
+        function renderXirrRmbResult(data) {
+            var resultSection = document.getElementById('xirrResultSection');
+
+            // 年化收益率
+            var xirrDisplay, xirrClass;
+            if (data.xirr_pct) {
+                var rateVal = parseFloat(data.xirr);
+                xirrClass = rateVal >= 0 ? 'text-red-600' : 'text-green-600';
+                xirrDisplay = data.xirr_pct;
+            } else {
+                xirrClass = 'text-gray-400';
+                xirrDisplay = '无法计算';
+            }
+
+            // 期间总收益
+            var totalVal = data.total_return || 0;
+            var totalClass = totalVal >= 0 ? 'text-red-600' : 'text-green-600';
+
+            // 现金流记录数
+            var cashFlows = data.cash_flows || [];
+            var cfCount = cashFlows.length;
+
+            // 用 innerHTML 重建（与本币模式一致，避免 DOM 引用失效）
+            var html = '';
+            html += '<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">';
+            html += '<div class="stat-card rounded-xl p-6 text-center">';
+            html += '<p class="text-sm font-medium text-gray-600 mb-1">年化收益率 (XIRR)</p>';
+            html += '<p class="text-xl font-bold ' + xirrClass + '">' + xirrDisplay + '</p></div>';
+            html += '<div class="stat-card rounded-xl p-6 text-center">';
+            html += '<p class="text-sm font-medium text-gray-600 mb-1">期间总收益</p>';
+            html += '<p class="text-xl font-bold ' + totalClass + '">¥ ' + Math.round(totalVal).toLocaleString() + '</p></div>';
+            html += '<div class="stat-card rounded-xl p-6 text-center">';
+            html += '<p class="text-sm font-medium text-gray-600 mb-1">现金流记录数</p>';
+            html += '<p class="text-xl font-bold text-gray-700">' + cfCount + '</p></div>';
+            html += '</div>';
+
+            // 现金流明细表
+            html += '<div class="bg-white rounded-xl shadow-lg p-6">';
+            html += '<h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">';
+            html += '<i class="fa fa-list-alt text-primary mr-3"></i>现金流明细</h3>';
+            html += '<div class="table-container" style="max-height:400px;">';
+            html += '<table class="min-w-full divide-y divide-gray-200" style="table-layout:fixed;width:100%;">';
+            html += '<thead class="bg-gray-50"><tr>';
+            html += '<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase" style="width:55%;">日期</th>';
+            html += '<th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase" style="width:45%;">金额 (¥)</th>';
+            html += '</tr></thead><tbody class="bg-white divide-y divide-gray-200">';
+
+            if (cfCount > 0) {
+                cashFlows.forEach(function(cf) {
+                    var cls = cf.amount >= 0 ? 'text-red-600' : 'text-green-600';
+                    html += '<tr><td class="px-4 py-2 text-sm text-gray-700 whitespace-nowrap">' + cf.date + '</td>';
+                    html += '<td class="px-4 py-2 text-sm text-right font-mono whitespace-nowrap ' + cls + '">';
+                    html += (cf.amount >= 0 ? '+' : '') + Math.round(cf.amount).toLocaleString() + '</td></tr>';
+                });
+            } else {
+                html += '<tr><td colspan="2" class="px-4 py-8 text-center text-gray-400">无现金流记录</td></tr>';
+            }
+
+            html += '</tbody></table></div></div>';
+
+            resultSection.innerHTML = html;
+            resultSection.classList.remove('hidden');
+        }
+
+        /**
+         * 本币模式：渲染三个币种的独立 XIRR 结果卡片和现金流表格
+         */
+        function renderXirrLocalResults(data) {
+            var resultSection = document.getElementById('xirrResultSection');
+            var currencies = ['人民币', '美元', '港币'];
+            var symbols = { '人民币': '¥', '美元': '$', '港币': 'HK$' };
+            var labels = { '人民币': '人民币 (CNY)', '美元': '美元 (USD)', '港币': '港币 (HKD)' };
+
+            var html = '';
+
+            // ===== 汇总区：3个独立容器，仅用币种区分 =====
+            html += '<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">';
+            currencies.forEach(function(ccy) {
+                var result = data.results[ccy];
+                var hasData = result && result.cash_flows && result.cash_flows.length > 0;
+
+                var xirrDisplay, xirrClass;
+                if (hasData && result.xirr_pct) {
+                    xirrClass = parseFloat(result.xirr) >= 0 ? 'text-red-600' : 'text-green-600';
+                    xirrDisplay = result.xirr_pct;
+                } else {
+                    xirrClass = 'text-gray-400';
+                    xirrDisplay = hasData ? '无法计算' : '--';
+                }
+
+                var totalVal = hasData ? (result.total_return || 0) : 0;
+                var totalClass = totalVal >= 0 ? 'text-red-600' : 'text-green-600';
+                var cfCount = hasData ? result.cash_flows.length : 0;
+
+                html += '<div class="bg-white rounded-xl shadow-lg p-5' + (hasData ? '' : ' opacity-60') + '">';
+                html += '<div class="flex items-center justify-center mb-3">';
+                html += '<span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary/10 text-primary text-sm font-bold mr-2">' + symbols[ccy] + '</span>';
+                html += '<span class="text-sm font-semibold text-gray-700">' + ccy + '</span>';
+                html += '</div>';
+
+                // 年化收益率
+                html += '<div class="flex justify-between items-center py-1.5 border-b border-gray-100">';
+                html += '<span class="text-xs text-gray-500">年化收益率</span>';
+                html += '<span class="text-sm font-bold ' + xirrClass + '">' + xirrDisplay + '</span>';
+                html += '</div>';
+
+                // 期间总收益
+                html += '<div class="flex justify-between items-center py-1.5 border-b border-gray-100">';
+                html += '<span class="text-xs text-gray-500">期间总收益</span>';
+                html += '<span class="text-sm font-bold ' + totalClass + '">' + symbols[ccy] + ' ' + Math.round(totalVal).toLocaleString() + '</span>';
+                html += '</div>';
+
+                // 现金流记录数
+                html += '<div class="flex justify-between items-center py-1.5">';
+                html += '<span class="text-xs text-gray-500">现金流记录</span>';
+                html += '<span class="text-sm font-bold text-gray-700">' + cfCount + ' 条</span>';
+                html += '</div>';
+
+                html += '</div>';
+            });
+            html += '</div>';
+
+            // ===== 每个币种的现金流明细（保持现状） =====
+            currencies.forEach(function(ccy) {
+                var result = data.results[ccy];
+                if (!result || ((!result.cash_flows || result.cash_flows.length === 0) && result.xirr === null && (!result.total_return || result.total_return === 0))) {
+                    return;
+                }
+
+                var cfCount = (result.cash_flows || []).length;
+
+                html += '<div class="bg-white rounded-xl shadow-lg p-6 mb-6">';
+                html += '<h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">' +
+                    '<span class="inline-block w-8 h-8 rounded-full bg-primary/10 text-primary text-center leading-8 mr-3 text-sm font-bold">' + symbols[ccy] + '</span>' +
+                    labels[ccy] + ' - 现金流明细</h3>';
+
+                html += '<div class="table-container" style="max-height:300px;">';
+                html += '<table class="min-w-full divide-y divide-gray-200" style="table-layout:fixed;width:100%;">';
+                html += '<thead class="bg-gray-50"><tr>';
+                html += '<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase" style="width:55%;">日期</th>';
+                html += '<th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase" style="width:45%;">金额 (' + symbols[ccy] + ')</th>';
+                html += '</tr></thead><tbody class="bg-white divide-y divide-gray-200">';
+
+                if (cfCount > 0) {
+                    result.cash_flows.forEach(function(cf) {
+                        var cls = cf.amount >= 0 ? 'text-red-600' : 'text-green-600';
+                        html += '<tr><td class="px-4 py-2 text-sm text-gray-700 whitespace-nowrap">' + cf.date + '</td>';
+                        html += '<td class="px-4 py-2 text-sm text-right font-mono whitespace-nowrap ' + cls + '">';
+                        html += (cf.amount >= 0 ? '+' : '') + Math.round(cf.amount).toLocaleString() + '</td></tr>';
+                    });
+                } else {
+                    html += '<tr><td colspan="2" class="px-4 py-8 text-center text-gray-400">无现金流记录</td></tr>';
+                }
+
+                html += '</tbody></table></div>';
+                html += '</div>';
+            });
+
+            resultSection.innerHTML = html;
+            resultSection.classList.remove('hidden');
+        }
+
+        function renderXirrMarketResults(data) {
+            var resultSection = document.getElementById('xirrResultSection');
+            var markets = Object.keys(data.results || {}).sort();
+            if (markets.length === 0) {
+                markets = ['A股', '港股', '美股'];
+            }
+            var labels = { 'A股': 'A股市场', '港股': '港股市场', '美股': '美股市场', '其他': '其他市场' };
+
+            var html = '';
+
+            // ===== 汇总区：各市场独立卡片 =====
+            html += '<div class="grid grid-cols-1 md:grid-cols-' + Math.min(markets.length, 4) + ' gap-4 mb-6">';
+            markets.forEach(function(mkt) {
+                var result = data.results[mkt];
+                var hasData = result && result.cash_flows && result.cash_flows.length > 0;
+
+                var xirrDisplay, xirrClass;
+                if (hasData && result.xirr_pct) {
+                    xirrClass = parseFloat(result.xirr) >= 0 ? 'text-red-600' : 'text-green-600';
+                    xirrDisplay = result.xirr_pct;
+                } else {
+                    xirrClass = 'text-gray-400';
+                    xirrDisplay = hasData ? '无法计算' : '--';
+                }
+
+                var totalVal = hasData ? (result.total_return || 0) : 0;
+                var totalClass = totalVal >= 0 ? 'text-red-600' : 'text-green-600';
+                var cfCount = hasData ? result.cash_flows.length : 0;
+
+                html += '<div class="bg-white rounded-xl shadow-lg p-5' + (hasData ? '' : ' opacity-60') + '">';
+                html += '<div class="flex items-center justify-center mb-3">';
+                html += '<span class="text-sm font-semibold text-gray-700">' + (labels[mkt] || mkt) + '</span>';
+                html += '</div>';
+
+                // 年化收益率
+                html += '<div class="flex justify-between items-center py-1.5 border-b border-gray-100">';
+                html += '<span class="text-xs text-gray-500">年化收益率</span>';
+                html += '<span class="text-sm font-bold ' + xirrClass + '">' + xirrDisplay + '</span>';
+                html += '</div>';
+
+                // 期间总收益（人民币）
+                html += '<div class="flex justify-between items-center py-1.5 border-b border-gray-100">';
+                html += '<span class="text-xs text-gray-500">期间总收益</span>';
+                html += '<span class="text-sm font-bold ' + totalClass + '">¥ ' + Math.round(totalVal).toLocaleString() + '</span>';
+                html += '</div>';
+
+                // 现金流记录数
+                html += '<div class="flex justify-between items-center py-1.5">';
+                html += '<span class="text-xs text-gray-500">现金流记录</span>';
+                html += '<span class="text-sm font-bold text-gray-700">' + cfCount + ' 条</span>';
+                html += '</div>';
+
+                html += '</div>';
+            });
+            html += '</div>';
+
+            // ===== 每个市场的现金流明细 =====
+            markets.forEach(function(mkt) {
+                var result = data.results[mkt];
+                if (!result || ((!result.cash_flows || result.cash_flows.length === 0) && result.xirr === null && (!result.total_return || result.total_return === 0))) {
+                    return;
+                }
+
+                html += '<div class="bg-white rounded-xl shadow-lg p-6 mb-6">';
+                html += '<h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">' +
+                    '<span class="inline-block px-2 py-1 rounded bg-primary/10 text-primary text-xs font-bold mr-3">' + (labels[mkt] || mkt) + '</span>' +
+                    '现金流明细 (人民币)</h3>';
+
+                html += '<div class="table-container" style="max-height:300px;">';
+                html += '<table class="min-w-full divide-y divide-gray-200" style="table-layout:fixed;width:100%;">';
+                html += '<thead class="bg-gray-50"><tr>';
+                html += '<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase" style="width:55%;">日期</th>';
+                html += '<th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase" style="width:45%;">金额 (¥)</th>';
+                html += '</tr></thead><tbody class="bg-white divide-y divide-gray-200">';
+
+                var cfs = result.cash_flows || [];
+                if (cfs.length > 0) {
+                    cfs.forEach(function(cf) {
+                        var cls = cf.amount >= 0 ? 'text-red-600' : 'text-green-600';
+                        html += '<tr><td class="px-4 py-2 text-sm text-gray-700 whitespace-nowrap">' + cf.date + '</td>';
+                        html += '<td class="px-4 py-2 text-sm text-right font-mono whitespace-nowrap ' + cls + '">';
+                        html += (cf.amount >= 0 ? '+' : '') + Math.round(cf.amount).toLocaleString() + '</td></tr>';
+                    });
+                } else {
+                    html += '<tr><td colspan="2" class="px-4 py-8 text-center text-gray-400">无现金流记录</td></tr>';
+                }
+
+                html += '</tbody></table></div>';
+                html += '</div>';
+            });
+
+            resultSection.innerHTML = html;
+            resultSection.classList.remove('hidden');
+        }
+
+        function resetXirrFilters() {
+            document.getElementById('xirrStartDate').value = '';
+            document.getElementById('xirrEndDate').value = '';
+            document.getElementById('xirrAccount').value = '';
+            document.getElementById('xirrHolder').value = '';
+            document.getElementById('xirrPortfolioType').value = '';
+            document.getElementById('xirrPortfolioSubtype').value = '';
+            document.getElementById('xirrKeyword').value = '';
+            document.getElementById('xirrResultSection').classList.add('hidden');
+            document.getElementById('xirrError').classList.add('hidden');
+            // 重置币种切换（回到人民币模式）
+            xirrCurrency = '人民币';
+            updateXirrCurrencyStyle('人民币');
+            // 重置后重新加载全量筛选选项
+            refreshXirrDropdowns(null);
+        }
+
+        // ---------------------- 周期收益 ----------------------
+        var periodTabInitialized = false;
+        var periodMode = 'year';
+        var periodCurrency = '人民币';
+        var periodChart = null;
+        var periodYear = null;
+
+        function initPeriodReturnsTab() {
+            if (periodTabInitialized) return;
+            periodTabInitialized = true;
+
+            // 周期粒度切换
+            document.getElementById('periodGranularityToggle').addEventListener('click', function(e) {
+                var btn = e.target.closest('button');
+                if (!btn) return;
+                periodMode = btn.dataset.period;
+                updatePeriodGranularityUI();
+                loadPeriodReturns();
+            });
+
+            // 币种切换
+            document.getElementById('periodCurrencyToggle').addEventListener('click', function(e) {
+                var btn = e.target.closest('button');
+                if (!btn) return;
+                periodCurrency = btn.dataset.currency;
+                updatePeriodCurrencyUI();
+                loadPeriodReturns();
+            });
+
+            // 年份选择器
+            document.getElementById('periodYearSelect').addEventListener('change', function() {
+                periodYear = this.value ? parseInt(this.value) : null;
+                loadPeriodReturns();
+            });
+
+            // 重试按钮
+            document.getElementById('periodRetryBtn').addEventListener('click', loadPeriodReturns);
+
+            // 初始加载
+            populatePeriodYearSelect();
+            loadPeriodReturns();
+        }
+
+        /** 更新周期粒度按钮样式 + 年份选择器显隐 */
+        function updatePeriodGranularityUI() {
+            var btns = document.querySelectorAll('#periodGranularityToggle button');
+            btns.forEach(function(b) {
+                if (b.dataset.period === periodMode) {
+                    b.className = 'px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-primary text-white shadow-sm';
+                } else {
+                    b.className = 'px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50';
+                }
+            });
+            var yearSel = document.getElementById('periodYearSelect');
+            yearSel.style.display = (periodMode === 'month' || periodMode === 'week') ? '' : 'none';
+            if (periodMode === 'year') {
+                periodYear = null;
+                yearSel.value = '';
+            }
+        }
+
+        /** 更新币种按钮样式 */
+        function updatePeriodCurrencyUI() {
+            var btns = document.querySelectorAll('#periodCurrencyToggle button');
+            btns.forEach(function(b) {
+                if (b.dataset.currency === periodCurrency) {
+                    b.className = 'px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 bg-primary text-white shadow-sm';
+                } else {
+                    b.className = 'px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200/50';
+                }
+            });
+        }
+
+        /** 填充年份选择器 */
+        function populatePeriodYearSelect() {
+            var sel = document.getElementById('periodYearSelect');
+            var currentYear = new Date().getFullYear();
+            var html = '<option value="">全部年份</option>';
+            for (var y = currentYear; y >= currentYear - 5; y--) {
+                html += '<option value="' + y + '">' + y + '年</option>';
+            }
+            sel.innerHTML = html;
+        }
+
+        /** 加载周期收益数据 */
+        async function loadPeriodReturns() {
+            var contentEl = document.getElementById('periodReturnsContent');
+            var loadingEl = document.getElementById('periodLoading');
+            var errorEl = document.getElementById('periodError');
+
+            try {
+                contentEl.innerHTML = '';
+                loadingEl.classList.remove('hidden');
+                errorEl.classList.add('hidden');
+
+                var body = { period: periodMode, currency: periodCurrency };
+                if (periodYear && (periodMode === 'month' || periodMode === 'week')) {
+                    body.year = periodYear;
+                }
+
+                var response = await fetchWithErrorHandling('/api/reports/period-returns', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                var data = await parseResponse(response);
+
+                if (data.success && data.data) {
+                    if (data.data.currency === '本币' && data.data.results) {
+                        renderPeriodLocalResults(data.data);
+                    } else if (data.data.currency === '市场' && data.data.results) {
+                        renderPeriodMarketResults(data.data);
+                    } else {
+                        renderPeriodRmbResults(data.data);
+                    }
+                } else {
+                    document.getElementById('periodErrorMsg').textContent = data.message || '查询失败';
+                    errorEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('加载周期收益失败:', err);
+                document.getElementById('periodErrorMsg').textContent = '加载周期收益数据时发生错误: ' + (err.message || '');
+                errorEl.classList.remove('hidden');
+            } finally {
+                loadingEl.classList.add('hidden');
+            }
+        }
+
+        /** 返回当前周期模式对应的收益率标签 */
+        function getPeriodReturnLabel() {
+            if (periodMode === 'year') return '年化收益率';
+            if (periodMode === 'month') return '月收益率';
+            return '周收益率';
+        }
+
+        /** 人民币模式：渲染汇总卡片 + 图表 + 表格 */
+        function renderPeriodRmbResults(data) {
+            var contentEl = document.getElementById('periodReturnsContent');
+            var periods = data.periods || [];
+            var summary = data.summary || {};
+            var returnLabel = getPeriodReturnLabel();
+
+            var html = '';
+
+            // --- 汇总卡片 ---
+            html += '<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">';
+            html += buildSummaryCard('最佳期间', '🏆', summary.best_period, 'best', '#ecfdf5', '#059669');
+            html += buildSummaryCard('最差期间', '📉', summary.worst_period, 'worst', '#fef2f2', '#dc2626');
+            html += buildAvgCard(summary);
+            html += buildCumulativeCard(summary);
+            html += '</div>';
+
+            // --- 图表 ---
+            html += '<div class="bg-white rounded-xl shadow-lg p-6 mb-6">';
+            html += '<div class="flex items-center justify-between mb-2">';
+            html += '<h3 class="text-lg font-semibold text-gray-800 flex items-center">';
+            html += '<span class="inline-block w-3 h-3 rounded-sm mr-2" style="background:#1e40af;"></span>各期收益与' + returnLabel + '</h3>';
+            html += '<div class="flex items-center gap-4 text-xs text-gray-500">';
+            html += '<span><span class="inline-block w-3 h-3 rounded-sm mr-1" style="background:rgba(220,38,38,0.7);vertical-align:middle;"></span> 总收益</span>';
+            html += '<span><span class="inline-block w-4 border-t-2 border-amber-500 mr-1" style="vertical-align:middle;"></span> ' + returnLabel + '</span>';
+            html += '</div></div>';
+            html += '<div class="h-80"><canvas id="periodChartCanvas"></canvas></div>';
+            html += '</div>';
+
+            // --- 表格 ---
+            html += buildPeriodTable(periods, '¥', returnLabel);
+
+            contentEl.innerHTML = html;
+
+            // 绘制图表
+            drawPeriodComboChart(periods, 'periodChartCanvas', returnLabel);
+        }
+
+        /** 本币模式：按币种分别展示 */
+        function renderPeriodLocalResults(data) {
+            var contentEl = document.getElementById('periodReturnsContent');
+            var results = data.results || {};
+            var currencies = ['人民币', '美元', '港币'];
+            var symbols = { '人民币': '¥', '美元': '$', '港币': 'HK$' };
+            var colors = {
+                '人民币': { bg: 'rgba(220,38,38,0.7)', border: '#dc2626', fillBg: 'rgba(220,38,38,0.08)' },
+                '美元': { bg: 'rgba(30,64,175,0.7)', border: '#1e40af', fillBg: 'rgba(30,64,175,0.08)' },
+                '港币': { bg: 'rgba(5,150,105,0.7)', border: '#059669', fillBg: 'rgba(5,150,105,0.08)' }
+            };
+
+            var html = '';
+
+            var returnLabel = getPeriodReturnLabel();
+
+            // --- 三币种收益率对比图 ---
+            html += '<div class="bg-white rounded-xl shadow-lg p-6 mb-6">';
+            html += '<h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">';
+            html += '<i class="fa fa-line-chart text-primary mr-2"></i>各币种' + returnLabel + '对比</h3>';
+            html += '<div class="h-72"><canvas id="periodLocalCompareChart"></canvas></div>';
+            html += '</div>';
+
+            // --- 每个币种的详细区域 ---
+            currencies.forEach(function(ccy) {
+                var ccyData = results[ccy];
+                var periods = ccyData ? (ccyData.periods || []) : [];
+                var summary = ccyData ? (ccyData.summary || {}) : {};
+                var hasData = periods.length > 0;
+
+                if (!hasData) return;
+
+                // 汇总卡片（紧凑）
+                html += '<div class="mb-6">';
+                html += '<div class="flex items-center mb-3">';
+                html += '<span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary text-sm font-bold mr-2">' + symbols[ccy] + '</span>';
+                html += '<span class="text-base font-semibold text-gray-800">' + ccy + '</span>';
+                html += '</div>';
+
+                html += '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">';
+                html += buildSummaryCard('最佳', '', summary.best_period, 'best', '#ecfdf5', '#059669', true);
+                html += buildSummaryCard('最差', '', summary.worst_period, 'worst', '#fef2f2', '#dc2626', true);
+                html += buildAvgCard(summary, true);
+                html += buildCumulativeCard(summary, true, symbols[ccy]);
+                html += '</div>';
+
+                // 小图表
+                html += '<div class="bg-white rounded-xl shadow-sm p-4 mb-4">';
+                html += '<div class="h-56"><canvas id="periodChart_' + ccy + '"></canvas></div>';
+                html += '</div>';
+
+                // 表格
+                html += buildPeriodTable(periods, symbols[ccy], returnLabel);
+                html += '</div>';
+            });
+
+            contentEl.innerHTML = html;
+
+            // 绘制对比图
+            drawLocalCompareChart(results, currencies, colors);
+            // 绘制各币种独立图表
+            currencies.forEach(function(ccy) {
+                var ccyData = results[ccy];
+                if (ccyData && ccyData.periods && ccyData.periods.length > 0) {
+                    drawPeriodComboChart(ccyData.periods, 'periodChart_' + ccy, returnLabel);
+                }
+            });
+        }
+
+        /** 市场模式：按资产市场分别展示（人民币计价） */
+        function renderPeriodMarketResults(data) {
+            var contentEl = document.getElementById('periodReturnsContent');
+            var results = data.results || {};
+            var markets = Object.keys(results).sort();
+            var returnLabel = getPeriodReturnLabel();
+            var colors = {
+                'A股': { bg: 'rgba(220,38,38,0.7)', border: '#dc2626', fillBg: 'rgba(220,38,38,0.08)' },
+                '港股': { bg: 'rgba(30,64,175,0.7)', border: '#1e40af', fillBg: 'rgba(30,64,175,0.08)' },
+                '美股': { bg: 'rgba(5,150,105,0.7)', border: '#059669', fillBg: 'rgba(5,150,105,0.08)' },
+                '其他': { bg: 'rgba(107,114,128,0.7)', border: '#6b7280', fillBg: 'rgba(107,114,128,0.08)' }
+            };
+
+            if (markets.length === 0) {
+                contentEl.innerHTML = '<div class="bg-white rounded-xl shadow-lg p-6 text-center text-gray-400">暂无数据</div>';
+                return;
+            }
+
+            var html = '';
+
+            // 每个市场的详细区域
+            markets.forEach(function(mkt) {
+                var mktData = results[mkt];
+                var periods = mktData ? (mktData.periods || []) : [];
+                var summary = mktData ? (mktData.summary || {}) : {};
+                var hasData = periods.length > 0;
+
+                html += '<div class="mb-8">';
+                html += '<div class="flex items-center mb-4">';
+                html += '<span class="inline-block w-3 h-3 rounded-full mr-2" style="background:' + (colors[mkt] || colors['其他']).border + '"></span>';
+                html += '<h3 class="text-lg font-semibold text-gray-800">' + (mkt === '其他' ? '其他市场' : mkt + '市场') + '</h3>';
+                html += '<span class="ml-3 text-xs text-gray-400">人民币计价</span>';
+                html += '</div>';
+
+                if (hasData) {
+                    // 汇总卡片
+                    html += '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">';
+                    html += buildSummaryCard('最佳' + returnLabel, '', summary.best_period, 'best', '', '', false);
+                    html += buildSummaryCard('最差' + returnLabel, '', summary.worst_period, 'worst', '', '', false);
+                    html += buildAvgCard(summary, false);
+                    html += buildCumulativeCard(summary, false, '¥');
+                    html += '</div>';
+
+                    // 图表
+                    html += '<div class="bg-white rounded-xl shadow-lg p-6 mb-4">';
+                    html += '<div class="h-72"><canvas id="periodMarketChart_' + mkt.replace(/[^a-zA-Z]/g, '') + '"></canvas></div>';
+                    html += '</div>';
+
+                    // 表格
+                    html += buildPeriodTable(periods, '¥', returnLabel);
+                } else {
+                    html += '<div class="bg-white rounded-xl shadow-lg p-6 text-center text-gray-400">暂无数据</div>';
+                }
+
+                html += '</div>';
+            });
+
+            contentEl.innerHTML = html;
+
+            // 绘制各市场独立图表
+            markets.forEach(function(mkt) {
+                var mktData = results[mkt];
+                if (mktData && mktData.periods && mktData.periods.length > 0) {
+                    drawPeriodComboChart(mktData.periods, 'periodMarketChart_' + mkt.replace(/[^a-zA-Z]/g, ''), returnLabel);
+                }
+            });
+        }
+
+        /** 构建单张汇总卡片：优先使用 period_return_pct（周期收益率） */
+        function buildSummaryCard(label, emoji, periodInfo, type, bgColor, textColor, compact) {
+            if (!periodInfo) {
+                return '<div class="stat-card rounded-xl p-' + (compact ? '3' : '4') + ' text-center">' +
+                    '<div class="text-xs text-gray-400 mb-1">' + label + '</div>' +
+                    '<div class="text-' + (compact ? 'sm' : 'lg') + ' font-bold text-gray-300">--</div></div>';
+            }
+            var retVal = periodInfo.period_return_pct != null ? periodInfo.period_return_pct : periodInfo.annualized_return_pct;
+            var cls = (retVal || 0) >= 0 ? 'text-red-600' : 'text-green-600';
+            return '<div class="stat-card rounded-xl p-' + (compact ? '3' : '4') + ' text-center">' +
+                '<div class="text-xs text-gray-400 mb-1">' + label + '</div>' +
+                '<div class="text-' + (compact ? 'sm' : 'base') + ' font-semibold text-gray-800">' + escapeHtml(periodInfo.period_label) + '</div>' +
+                '<div class="text-' + (compact ? 'sm' : 'lg') + ' font-bold ' + cls + '">' +
+                    (retVal >= 0 ? '+' : '') + retVal + '%</div>' +
+                '</div>';
+        }
+
+        /** 年化复合收益率卡片 */
+        function buildAvgCard(summary, compact) {
+            var val = summary.cagr;
+            var display = val !== null && val !== undefined ? (val >= 0 ? '+' : '') + val + '%' : '--';
+            var cls = (val || 0) >= 0 ? 'text-red-600' : 'text-green-600';
+            if (val === null || val === undefined) cls = 'text-gray-300';
+            return '<div class="stat-card rounded-xl p-' + (compact ? '3' : '4') + ' text-center">' +
+                '<div class="text-xs text-gray-400 mb-1">年化复合收益率</div>' +
+                '<div class="text-' + (compact ? 'sm' : 'lg') + ' font-bold ' + cls + '">' + display + '</div></div>';
+        }
+
+        /** 累计收益卡片 */
+        function buildCumulativeCard(summary, compact, symbol) {
+            var sym = symbol || '¥';
+            var val = summary.cumulative_return || 0;
+            var display = sym + ' ' + Math.round(Math.abs(val)).toLocaleString();
+            var cls = val >= 0 ? 'text-red-600' : 'text-green-600';
+            var sign = val >= 0 ? '+' : '-';
+            return '<div class="stat-card rounded-xl p-' + (compact ? '3' : '4') + ' text-center">' +
+                '<div class="text-xs text-gray-400 mb-1">累计总收益</div>' +
+                '<div class="text-' + (compact ? 'sm' : 'lg') + ' font-bold ' + cls + '">' + sign + display + '</div></div>';
+        }
+
+        /** 构建数据表格：优先使用 period_return_pct（周期收益率） */
+        function buildPeriodTable(periods, symbol, returnLabel) {
+            var rl = returnLabel || '年化收益率';
+            if (!periods || periods.length === 0) {
+                return '<div class="bg-white rounded-xl shadow-lg p-6 text-center text-gray-400">暂无数据</div>';
+            }
+            var html = '<div class="bg-white rounded-xl shadow-lg p-6">';
+            html += '<h3 class="text-base font-semibold text-gray-800 mb-4 flex items-center">';
+            html += '<i class="fa fa-table text-primary mr-2"></i>周期明细</h3>';
+            html += '<div class="table-container" style="max-height:400px;">';
+            html += '<table class="min-w-full divide-y divide-gray-200" style="table-layout:fixed;width:100%;">';
+            html += '<thead class="bg-gray-50"><tr>';
+            html += '<th class="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase" style="width:22%;">期间</th>';
+            html += '<th class="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase" style="width:18%;">起止日期</th>';
+            html += '<th class="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase" style="width:22%;">总收益</th>';
+            html += '<th class="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase" style="width:20%;">' + rl + '</th>';
+            html += '<th class="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase" style="width:18%;">交易日</th>';
+            html += '</tr></thead><tbody class="bg-white divide-y divide-gray-200">';
+
+            periods.forEach(function(p) {
+                var retCls = p.total_return >= 0 ? 'text-red-600' : 'text-green-600';
+                var ann = p.period_return_pct != null ? p.period_return_pct : p.annualized_return_pct;
+                var annDisplay = ann !== null && ann !== undefined ? (ann >= 0 ? '+' : '') + ann + '%' : '--';
+                var annCls = (ann || 0) >= 0 ? 'text-red-600' : 'text-green-600';
+                if (ann === null || ann === undefined) annCls = 'text-gray-400';
+                var badge = p.is_partial ? '<span class="inline-block bg-yellow-100 text-yellow-800 text-xs px-1.5 py-0.5 rounded ml-1.5">进行中</span>' : '';
+
+                html += '<tr>';
+                html += '<td class="px-3 py-2.5 text-sm text-gray-800 font-medium">' + escapeHtml(p.period_label) + badge + '</td>';
+                html += '<td class="px-3 py-2.5 text-xs text-gray-500">' + p.start_date + ' ~ ' + p.end_date + '</td>';
+                html += '<td class="px-3 py-2.5 text-sm text-right font-mono font-semibold ' + retCls + '">' +
+                    (p.total_return >= 0 ? '+' : '') + symbol + ' ' + Math.round(Math.abs(p.total_return)).toLocaleString() + '</td>';
+                html += '<td class="px-3 py-2.5 text-sm text-right font-mono font-semibold ' + annCls + '">' + annDisplay + '</td>';
+                html += '<td class="px-3 py-2.5 text-sm text-right text-gray-500">' + p.trade_days + '</td>';
+                html += '</tr>';
+            });
+
+            html += '</tbody></table></div></div>';
+            return html;
+        }
+
+        /** 人民币模式：组合图表（柱状图=收益 + 折线=周期收益率） */
+        function drawPeriodComboChart(periods, canvasId, returnLabel) {
+            var canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            var ctx = canvas.getContext('2d');
+
+            // 销毁旧图表
+            var existingChart = Chart.getChart(canvasId);
+            if (existingChart) existingChart.destroy();
+
+            if (!periods || periods.length === 0) return;
+
+            // 倒序使时间从左到右递增
+            var sorted = periods.slice().reverse();
+
+            var labels = sorted.map(function(p) { return p.period_label; });
+            var returns = sorted.map(function(p) { return p.total_return; });
+            var rl = returnLabel || '年化收益率';
+            // 优先使用 period_return_pct（周期收益率），回退到 annualized_return_pct
+            var returnRates = sorted.map(function(p) {
+                return p.period_return_pct != null ? p.period_return_pct : p.annualized_return_pct;
+            });
+            var isPartial = sorted.map(function(p) { return p.is_partial; });
+
+            var barColors = returns.map(function(v) {
+                return v >= 0 ? 'rgba(220,38,38,0.75)' : 'rgba(5,150,105,0.75)';
+            });
+            var barBorders = returns.map(function(v) {
+                return v >= 0 ? 'rgba(220,38,38,1)' : 'rgba(5,150,105,1)';
+            });
+
+            new Chart(ctx, {
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '总收益',
+                            data: returns,
+                            type: 'bar',
+                            backgroundColor: barColors,
+                            borderColor: barBorders,
+                            borderWidth: 1,
+                            borderRadius: 5,
+                            borderSkipped: false,
+                            order: 2,
+                            yAxisID: 'y',
+                        },
+                        {
+                            label: rl,
+                            data: returnRates,
+                            type: 'line',
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245,158,11,0.08)',
+                            borderWidth: 2.5,
+                            pointRadius: 5,
+                            pointBackgroundColor: '#f59e0b',
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 2,
+                            pointHoverRadius: 8,
+                            tension: 0.3,
+                            fill: false,
+                            order: 1,
+                            yAxisID: 'y1',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1f2937',
+                            titleFont: { size: 13 },
+                            bodyFont: { size: 13 },
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(ctx) {
+                                    if (ctx.dataset.label === '总收益') {
+                                        var v = ctx.raw;
+                                        return '总收益: ' + (v >= 0 ? '+' : '') + '¥' + Math.abs(Math.round(v)).toLocaleString();
+                                    } else {
+                                        var v = ctx.raw;
+                                        if (v === null || v === undefined) return rl + ': --';
+                                        return rl + ': ' + (v >= 0 ? '+' : '') + v + '%';
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 }, color: '#6b7280', maxRotation: 45 }
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            title: { display: true, text: '总收益', font: { size: 11 }, color: '#6b7280' },
+                            grid: { color: '#f3f4f6' },
+                            ticks: {
+                                font: { size: 10 }, color: '#6b7280',
+                                callback: function(v) { return (v/10000).toFixed(1) + '万'; }
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            title: { display: true, text: rl + ' (%)', font: { size: 11 }, color: '#6b7280' },
+                            grid: { drawOnChartArea: false },
+                            ticks: {
+                                font: { size: 10 }, color: '#f59e0b',
+                                callback: function(v) { return (v !== null && v !== undefined) ? v.toFixed(1) + '%' : '--'; }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        /** 本币模式：三条折线对比各币种年化收益率 */
+        function drawLocalCompareChart(results, currencies, colors) {
+            var canvas = document.getElementById('periodLocalCompareChart');
+            if (!canvas) return;
+            var ctx = canvas.getContext('2d');
+
+            var existingChart = Chart.getChart('periodLocalCompareChart');
+            if (existingChart) existingChart.destroy();
+
+            // 收集所有期间标签（取第一个有数据的币种）
+            var allLabels = null;
+            currencies.forEach(function(ccy) {
+                var ccyData = results[ccy];
+                if (ccyData && ccyData.periods && ccyData.periods.length > 0) {
+                    var labels = ccyData.periods.slice().reverse().map(function(p) { return p.period_label; });
+                    if (!allLabels || labels.length > allLabels.length) {
+                        allLabels = labels;
+                    }
+                }
+            });
+
+            if (!allLabels || allLabels.length === 0) return;
+
+            var datasets = currencies.map(function(ccy) {
+                var ccyData = results[ccy];
+                var periods = ccyData ? (ccyData.periods || []) : [];
+                var sorted = periods.slice().reverse();
+
+                // 对齐 labels：优先使用 period_return_pct
+                var dataMap = {};
+                sorted.forEach(function(p) {
+                    dataMap[p.period_label] = p.period_return_pct != null ? p.period_return_pct : p.annualized_return_pct;
+                });
+                var aligned = allLabels.map(function(l) { return dataMap[l] !== undefined ? dataMap[l] : null; });
+
+                return {
+                    label: ccy,
+                    data: aligned,
+                    borderColor: colors[ccy].border,
+                    backgroundColor: colors[ccy].fillBg,
+                    borderWidth: 2.5,
+                    pointRadius: 4,
+                    pointBackgroundColor: colors[ccy].border,
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 1.5,
+                    tension: 0.3,
+                    fill: false,
+                    spanGaps: false,
+                };
+            });
+
+            new Chart(ctx, {
+                type: 'line',
+                data: { labels: allLabels, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20, font: { size: 12 } } },
+                        tooltip: {
+                            backgroundColor: '#1f2937',
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(ctx) {
+                                    var v = ctx.raw;
+                                    if (v === null || v === undefined) return ctx.dataset.label + ': --';
+                                    return ctx.dataset.label + ': ' + (v >= 0 ? '+' : '') + v + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#6b7280', maxRotation: 45 } },
+                        y: {
+                            title: { display: true, text: getPeriodReturnLabel() + ' (%)', font: { size: 11 }, color: '#6b7280' },
+                            grid: { color: '#f3f4f6' },
+                            ticks: {
+                                font: { size: 10 }, color: '#6b7280',
+                                callback: function(v) { return v.toFixed(1) + '%'; }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ---------------------- 纳税统计 ----------------------
+        var taxTabInitialized = false;
+        var taxOptions = {
+            years: [],
+            accounts: [],
+            holders: [],
+            holders_by_account: {}
+        };
+        var taxOptionsRequestSequence = 0;
+        var taxStatisticsRequestSequence = 0;
+
+        function populateTaxHolderOptions(account) {
+            var holderSelect = document.getElementById('taxHolderSelect');
+            var holders = account
+                ? (taxOptions.holders_by_account[account] || [])
+                : (taxOptions.holders || []);
+            holderSelect.innerHTML = '<option value="">全部持有人</option>';
+            holders.forEach(function(holder) {
+                var holderOption = document.createElement('option');
+                holderOption.value = holder;
+                holderOption.textContent = holder;
+                holderSelect.appendChild(holderOption);
+            });
+        }
+
+        function initTaxStatisticsTab() {
+            if (taxTabInitialized) return;
+            taxTabInitialized = true;
+
+            document.getElementById('taxSearchBtn').addEventListener('click', loadTaxStatistics);
+            document.getElementById('taxRetryBtn').addEventListener('click', loadTaxStatisticsOptions);
+            var accountSelect = document.getElementById('taxAccountSelect');
+            accountSelect.addEventListener('change', function() {
+                populateTaxHolderOptions(this.value);
+            });
+            document.getElementById('taxResetBtn').addEventListener('click', function() {
+                document.getElementById('taxAccountSelect').value = '';
+                document.getElementById('taxHolderSelect').value = '';
+                populateTaxHolderOptions('');
+                var currentYear = String(new Date().getFullYear());
+                var yearSelect = document.getElementById('taxYearSelect');
+                var availableYears = taxOptions.years.map(String);
+                yearSelect.value = availableYears.includes(currentYear)
+                    ? currentYear
+                    : (yearSelect.options.length ? yearSelect.options[0].value : currentYear);
+                loadTaxStatistics();
+            });
+
+            loadTaxStatisticsOptions();
+        }
+
+        async function loadTaxStatisticsOptions() {
+            var requestId = ++taxOptionsRequestSequence;
+            var errorEl = document.getElementById('taxError');
+            try {
+                errorEl.classList.add('hidden');
+                var response = await fetchWithErrorHandling('/api/reports/tax-statistics/options');
+                var payload = await parseResponse(response);
+                if (requestId !== taxOptionsRequestSequence) return;
+                if (!payload.success || !payload.data) {
+                    throw new Error(payload.message || '筛选选项加载失败');
+                }
+
+                taxOptions = payload.data;
+                var years = (taxOptions.years || []).slice();
+                var currentYear = new Date().getFullYear();
+                if (!years.includes(currentYear)) years.unshift(currentYear);
+
+                var yearSelect = document.getElementById('taxYearSelect');
+                yearSelect.innerHTML = years.map(function(year) {
+                    return '<option value="' + year + '">' + year + '年</option>';
+                }).join('');
+                yearSelect.value = String(currentYear);
+
+                var accountSelect = document.getElementById('taxAccountSelect');
+                accountSelect.innerHTML = '<option value="">全部账户</option>';
+                (taxOptions.accounts || []).forEach(function(account) {
+                    var accountOption = document.createElement('option');
+                    accountOption.value = account;
+                    accountOption.textContent = account;
+                    accountSelect.appendChild(accountOption);
+                });
+                populateTaxHolderOptions(accountSelect.value);
+
+                await loadTaxStatistics();
+            } catch (error) {
+                if (requestId !== taxOptionsRequestSequence) return;
+                console.error('加载纳税统计筛选选项失败:', error);
+                document.getElementById('taxErrorMsg').textContent = error.message || '筛选选项加载失败';
+                errorEl.classList.remove('hidden');
+            }
+        }
+
+        async function loadTaxStatistics() {
+            var requestId = ++taxStatisticsRequestSequence;
+            var contentEl = document.getElementById('taxStatisticsContent');
+            var loadingEl = document.getElementById('taxLoading');
+            var errorEl = document.getElementById('taxError');
+            var warningEl = document.getElementById('taxInvalidWarning');
+
+            try {
+                contentEl.innerHTML = '';
+                errorEl.classList.add('hidden');
+                warningEl.classList.add('hidden');
+                loadingEl.classList.remove('hidden');
+
+                var yearValue = parseInt(document.getElementById('taxYearSelect').value, 10);
+                var body = { year: yearValue };
+                var account = document.getElementById('taxAccountSelect').value;
+                if (account) body.account = account;
+                var holder = document.getElementById('taxHolderSelect').value;
+                if (holder) body.holder = holder;
+
+                var response = await fetchWithErrorHandling('/api/reports/tax-statistics', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                var payload = await parseResponse(response);
+                if (requestId !== taxStatisticsRequestSequence) return;
+                if (!payload.success || !payload.data) {
+                    throw new Error(payload.message || '纳税统计加载失败');
+                }
+                renderTaxStatistics(payload.data);
+            } catch (error) {
+                if (requestId !== taxStatisticsRequestSequence) return;
+                console.error('加载纳税统计失败:', error);
+                document.getElementById('taxErrorMsg').textContent = error.message || '纳税统计加载失败';
+                errorEl.classList.remove('hidden');
+            } finally {
+                if (requestId === taxStatisticsRequestSequence) {
+                    loadingEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function taxCurrencySymbol(currency) {
+            return { '人民币': '¥', '美元': '$', '港币': 'HK$', '港元': 'HK$', '欧元': '€', '英镑': '£' }[currency] || currency + ' ';
+        }
+
+        function formatTaxMoney(value, currency) {
+            var number = Number(value || 0);
+            var sign = number < 0 ? '-' : '';
+            var safeSymbol = escapeHtml(taxCurrencySymbol(currency));
+            return sign + safeSymbol + Math.abs(number).toLocaleString('zh-CN', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            });
+        }
+
+        function taxValueClass(value) {
+            return Number(value || 0) >= 0 ? 'text-red-600' : 'text-green-600';
+        }
+
+        function renderTaxStatistics(data) {
+            var contentEl = document.getElementById('taxStatisticsContent');
+            var warningEl = document.getElementById('taxInvalidWarning');
+            var currencies = data.currencies || [];
+            var details = data.details || [];
+
+            if (data.invalid_records > 0) {
+                warningEl.textContent = '有 ' + data.invalid_records + ' 条卖出记录无法计算，已从汇总和税额中排除。请在计税明细中核对。';
+                warningEl.classList.remove('hidden');
+            } else {
+                warningEl.classList.add('hidden');
+            }
+
+            if (currencies.length === 0 && details.length === 0) {
+                contentEl.innerHTML = '<div class="bg-white rounded-xl shadow-lg p-12 text-center text-gray-400">' +
+                    '<i class="fa fa-inbox text-4xl mb-3"></i><p>' + data.year + ' 年暂无海外交易纳税数据</p></div>';
+                return;
+            }
+
+            var html = '';
+            var summaries = data.account_summaries || [];
+            if (summaries.length > 0) {
+                var rateParts = [];
+                Object.keys(data.rates || {}).forEach(function(currency) {
+                    var rateInfo = data.rates[currency];
+                    rateParts.push(
+                        escapeHtml(currency) + ' ' + Number(rateInfo.rate).toFixed(4) +
+                        '（' + escapeHtml(rateInfo.date) + '）'
+                    );
+                });
+                html += '<section class="bg-white rounded-xl shadow-lg p-6 mb-6 border-2 border-blue-100">';
+                html += '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-2 gap-2">' +
+                    '<h3 class="text-lg font-semibold text-gray-800 flex items-center"><i class="fa fa-calculator text-primary mr-2"></i>账户综合（人民币）</h3>' +
+                    '<span class="text-xs text-gray-500">税率 ' + Math.round((data.tax_rate || 0.2) * 100) + '%</span></div>';
+                html += '<p class="text-xs text-gray-500 mb-2">按账户将美元、港币等外币盈亏折算为人民币后合并计税；实际缴税以本表为准。</p>';
+                if (rateParts.length > 0) {
+                    html += '<p class="text-xs text-gray-400 mb-4">汇率：' + rateParts.join('、') +
+                        '；取 ' + escapeHtml(data.rate_date || '') + ' 前最近汇率。</p>';
+                }
+                html += '<div class="table-container"><table class="min-w-full divide-y divide-gray-200">' +
+                    '<thead class="bg-gray-50"><tr>' +
+                    '<th class="px-3 py-2 text-left text-xs font-medium text-gray-500">账户 / 持有人</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">现金分红</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">卖出盈利</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">卖出亏损</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">净盈利</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">应税盈利</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">预估税额</th>' +
+                    '</tr></thead><tbody class="divide-y divide-gray-100">';
+                var totalTaxDue = 0;
+                summaries.forEach(function(account) {
+                    totalTaxDue += Math.round(Number(account.tax_due || 0));
+                    var currencyText = (account.currencies || []).map(function(item) {
+                        return escapeHtml(item.currency) + ' ' + formatTaxMoney(item.net_profit, item.currency);
+                    }).join(' · ');
+                    html += '<tr><td class="px-3 py-2 text-sm text-gray-700 whitespace-nowrap">' +
+                        escapeHtml(account.account) +
+                        '<br><span class="text-xs text-gray-400">' + escapeHtml(account.holder) + '</span>' +
+                        (currencyText ? '<br><span class="text-xs text-gray-400">' + currencyText + '</span>' : '') +
+                        '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap">' + formatTaxMoney(account.dividend_income, '人民币') + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono text-red-600 whitespace-nowrap">' + formatTaxMoney(account.sale_profit, '人民币') + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono text-green-600 whitespace-nowrap">' + formatTaxMoney(-account.sale_loss, '人民币') + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap ' + taxValueClass(account.net_profit) + '">' + formatTaxMoney(account.net_profit, '人民币') + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap ' + taxValueClass(account.taxable_profit) + '">' + formatTaxMoney(account.taxable_profit, '人民币') + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap">' +
+                        (account.tax_due > 0 ? formatTaxMoney(account.tax_due, '人民币') : '无需缴税') + '</td></tr>';
+                });
+                html += '</tbody></table></div>';
+                html += '<p class="text-xs text-gray-400 mt-3"><i class="fa fa-info-circle mr-1"></i>账户综合税额合计：' +
+                    (totalTaxDue > 0 ? formatTaxMoney(totalTaxDue, '人民币') : '无需缴税') + '</p>';
+                html += '</section>';
+            }
+            if (currencies.length > 0) {
+                html += '<p class="text-xs text-gray-500 mb-3"><i class="fa fa-info-circle mr-1"></i>下列币种汇总为原币参考，实际缴税以账户综合表为准。</p>';
+            }
+            currencies.forEach(function(item) {
+                var taxText = item.tax_due > 0 ? formatTaxMoney(item.tax_due, item.currency) : '无需缴税';
+                html += '<section class="bg-white rounded-xl shadow-lg p-6 mb-6">';
+                html += '<div class="flex items-center justify-between mb-5">' +
+                    '<h3 class="text-lg font-semibold text-gray-800 flex items-center">' +
+                    '<span class="inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold mr-3">' +
+                    escapeHtml(taxCurrencySymbol(item.currency)) + '</span>' + escapeHtml(item.currency) + '汇总</h3>' +
+                    '<span class="text-xs text-gray-500">税率 ' + Math.round((data.tax_rate || 0.2) * 100) + '%</span></div>';
+
+                html += '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">';
+                [
+                    ['现金分红', item.dividend_income, 'text-red-600'],
+                    ['卖出盈利', item.sale_profit, 'text-red-600'],
+                    ['卖出亏损', -item.sale_loss, 'text-green-600'],
+                    ['净盈利', item.net_profit, taxValueClass(item.net_profit)],
+                    ['应税盈利', item.taxable_profit, taxValueClass(item.taxable_profit)],
+                    ['预估税额', item.tax_due, item.tax_due > 0 ? 'text-orange-600' : 'text-gray-500']
+                ].forEach(function(metric) {
+                    var display = metric[0] === '预估税额' ? taxText : formatTaxMoney(metric[1], item.currency);
+                    html += '<div class="stat-card rounded-lg p-3 text-center">' +
+                        '<p class="text-xs text-gray-500 mb-1">' + metric[0] + '</p>' +
+                        '<p class="text-sm font-bold whitespace-nowrap ' + metric[2] + '">' + display + '</p></div>';
+                });
+                html += '</div>';
+
+                html += '<div class="table-container"><table class="min-w-full divide-y divide-gray-200">' +
+                    '<thead class="bg-gray-50"><tr>' +
+                    '<th class="px-3 py-2 text-left text-xs font-medium text-gray-500">账户 / 持有人</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">现金分红</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">卖出盈利</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">卖出亏损</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">净盈利</th>' +
+                    '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">预估税额</th>' +
+                    '</tr></thead><tbody class="divide-y divide-gray-100">';
+                (item.accounts || []).forEach(function(account) {
+                    html += '<tr><td class="px-3 py-2 text-sm text-gray-700 whitespace-nowrap">' +
+                        escapeHtml(account.account) +
+                        '<br><span class="text-xs text-gray-400">' + escapeHtml(account.holder) + '</span></td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap">' + formatTaxMoney(account.dividend_income, item.currency) + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono text-red-600 whitespace-nowrap">' + formatTaxMoney(account.sale_profit, item.currency) + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono text-green-600 whitespace-nowrap">' + formatTaxMoney(-account.sale_loss, item.currency) + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap ' + taxValueClass(account.net_profit) + '">' + formatTaxMoney(account.net_profit, item.currency) + '</td>' +
+                        '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap">' +
+                        (account.tax_due > 0 ? formatTaxMoney(account.tax_due, item.currency) : '无需缴税') + '</td></tr>';
+                });
+                html += '</tbody></table></div>' +
+                    '<p class="text-xs text-gray-400 mt-3"><i class="fa fa-balance-scale mr-1"></i>币种表内税额仅为原币参考，实际缴税以账户综合表为准。</p>' +
+                    '</section>';
+            });
+
+            html += '<section class="bg-white rounded-xl shadow-lg p-6">' +
+                '<div class="flex items-center justify-between mb-4"><h3 class="text-lg font-semibold text-gray-800">计税明细</h3>' +
+                '<span class="text-xs text-gray-400">共 ' + details.length + ' 条</span></div>' +
+                '<div class="table-container" style="max-height:520px;"><table class="min-w-full divide-y divide-gray-200">' +
+                '<thead class="bg-gray-50"><tr>' +
+                '<th class="px-3 py-2 text-left text-xs font-medium text-gray-500">日期</th>' +
+                '<th class="px-3 py-2 text-left text-xs font-medium text-gray-500">账户 / 持有人</th>' +
+                '<th class="px-3 py-2 text-left text-xs font-medium text-gray-500">代码 / 名称</th>' +
+                '<th class="px-3 py-2 text-left text-xs font-medium text-gray-500">币种</th>' +
+                '<th class="px-3 py-2 text-left text-xs font-medium text-gray-500">类型</th>' +
+                '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">数量</th>' +
+                '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">金额</th>' +
+                '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">平均成本</th>' +
+                '<th class="px-3 py-2 text-right text-xs font-medium text-gray-500">卖出盈亏 / 状态</th>' +
+                '</tr></thead><tbody class="divide-y divide-gray-100">';
+
+            details.forEach(function(detail) {
+                var status = detail.status === 'invalid'
+                    ? '<span class="text-yellow-700">无法计算：' + escapeHtml(detail.message || '') + '</span>'
+                    : (detail.event_type === '卖出'
+                        ? '<span class="' + taxValueClass(detail.realized_profit) + '">' + formatTaxMoney(detail.realized_profit, detail.currency) + '</span>'
+                        : '<span class="text-gray-400">--</span>');
+                var clearanceLabel = detail.clearance_count === 0 ? '当前持仓周期' : '第 ' + detail.clearance_count + ' 次清仓周期';
+                html += '<tr><td class="px-3 py-2 text-sm whitespace-nowrap">' + detail.date + '</td>' +
+                    '<td class="px-3 py-2 text-sm whitespace-nowrap">' + escapeHtml(detail.account) + '<br><span class="text-xs text-gray-400">' + escapeHtml(detail.holder) + '</span></td>' +
+                    '<td class="px-3 py-2 text-sm whitespace-nowrap">' + escapeHtml(detail.code) + '<br><span class="text-xs text-gray-400">' + escapeHtml(detail.name) + '</span></td>' +
+                    '<td class="px-3 py-2 text-sm whitespace-nowrap">' + escapeHtml(detail.currency) + '</td>' +
+                    '<td class="px-3 py-2 text-sm whitespace-nowrap">' + escapeHtml(detail.event_type) + '<br><span class="text-xs text-gray-400">' + clearanceLabel + '</span></td>' +
+                    '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap">' + (detail.quantity === null ? '--' : Number(detail.quantity).toLocaleString('zh-CN')) + '</td>' +
+                    '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap">' + formatTaxMoney(detail.amount, detail.currency) + '</td>' +
+                    '<td class="px-3 py-2 text-sm text-right font-mono whitespace-nowrap">' +
+                    (detail.average_cost === null ? '--' : formatTaxMoney(detail.average_cost, detail.currency)) + '</td>' +
+                    '<td class="px-3 py-2 text-sm text-right font-mono">' + status + '</td></tr>';
+            });
+            if (details.length === 0) {
+                html += '<tr><td colspan="9" class="px-4 py-8 text-center text-gray-400">无计税明细</td></tr>';
+            }
+            html += '</tbody></table></div></section>';
+            contentEl.innerHTML = html;
+        }
+    })();
+    </script>
+
+
+    <!-- ========== AI 智能问答 ========== -->
+    <button id="aiChatFab" title="AI 智能问答"
+        class="hidden fixed bottom-6 right-6 z-40 w-14 h-14 bg-primary text-white rounded-full shadow-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400 flex items-center justify-center text-2xl">
+        <i class="fa fa-commenting"></i>
+    </button>
+    <div id="aiChatDialog" class="hidden-dialog fixed bottom-24 right-6 z-50 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col" style="max-height: 560px;">
+        <div class="flex items-center justify-between px-5 py-3 border-b border-gray-100 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-t-2xl">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-magic text-white"></i>
+                <span class="text-white font-semibold">AI 智能问答</span>
+            </div>
+            <div class="flex items-center space-x-1">
+                <button id="aiChatClearBtn" title="清空对话" class="text-white/70 hover:text-white w-7 h-7 flex items-center justify-center rounded">
+                    <i class="fa fa-refresh text-sm"></i>
+                </button>
+                <button id="aiChatCloseBtn" title="关闭" class="text-white/70 hover:text-white w-7 h-7 flex items-center justify-center rounded">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+        </div>
+        <div id="aiChatMessages" class="flex-1 overflow-y-auto px-4 py-3 space-y-3" style="min-height: 200px; max-height: 340px;">
+            <div class="flex justify-start">
+                <div class="bg-gray-100 text-gray-700 px-4 py-2 rounded-2xl rounded-bl-none max-w-[85%] text-sm">
+                    你好！我是你的投资数据助手。试着问我：
+                    <ul class="mt-1 ml-3 list-disc text-xs text-gray-500 space-y-0.5">
+                        <li>最赚钱的股票有哪些？</li>
+                        <li>本月收益汇总</li>
+                        <li>各账户持仓占比</li>
+                        <li>最近买入的交易记录</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="px-4 py-3 border-t border-gray-100">
+            <div class="flex space-x-2">
+                <input id="aiChatInput" type="text" placeholder="输入你的问题，如：查询最赚钱的股票"
+                    class="flex-1 px-4 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent text-sm"
+                    maxlength="500">
+                <button id="aiChatSendBtn"
+                    class="px-4 py-2 bg-primary text-white rounded-xl hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium">
+                    发送
+                </button>
+            </div>
+            <p class="text-xs text-gray-400 mt-1 ml-1">按 Enter 发送，AI 生成内容仅供参考</p>
+        </div>
+    </div>
+
+    <script src="/static/js/dashboard-ai-chat.js"></script>
+</body>
+</html>

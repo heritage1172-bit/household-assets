@@ -1,0 +1,17 @@
+{
+  "enabledPlugins": {
+    "andrej-karpathy-skills@karpathy-skills": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(backend/venv/bin/python -m pytest *)",
+      "Bash(./backend/venv/bin/python -m pytest *)",
+      "Bash(backend/venv/bin/python scripts/*)",
+      "Bash(curl -s *)",
+      "Bash(source backend/venv/bin/activate)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)"
+    ]
+  }
+}

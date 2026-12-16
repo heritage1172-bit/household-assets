@@ -1,0 +1,32 @@
+{
+  "name": "household-assets",
+  "version": "1.0.0",
+  "description": "A FastAPI-backed investment portfolio dashboard for tracking household financial holdings. Features multi-role access control, real-time data filtering, and chart visualization.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:css": "npx tailwindcss -i ./frontend/static/css/tailwind-input.css -o ./frontend/static/css/tailwind.css --minify"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/heritage1172-bit/household-assets.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/heritage1172-bit/household-assets/issues"
+  },
+  "homepage": "https://github.com/heritage1172-bit/household-assets#readme",
+  "dependencies": {
+    "playwright": "^1.60.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
+  }
+}
