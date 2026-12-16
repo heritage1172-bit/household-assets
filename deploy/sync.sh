@@ -5,6 +5,15 @@
 # ============================================================
 set -euo pipefail
 
+# 读取本地部署配置（位于仓库外，不进入 Git）
+DEPLOY_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/household-assets/deploy.env"
+if [[ -f "$DEPLOY_CONFIG" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$DEPLOY_CONFIG"
+    set +a
+fi
+
 : "${DEPLOY_SERVER:?请设置 DEPLOY_SERVER（例如 deploy-user@example.com）}"
 SERVER="$DEPLOY_SERVER"
 REMOTE_DIR="${DEPLOY_REMOTE_DIR:-/www/wwwroot/household-assets}"

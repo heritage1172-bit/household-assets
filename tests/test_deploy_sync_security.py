@@ -22,3 +22,11 @@ def test_sync_script_syncs_env_separately_with_restricted_permissions():
     assert "chmod 600 '$REMOTE_DIR/.env'" in script
     assert 'git -C "$LOCAL_DIR" check-ignore -q .env' in script
     assert 'git -C "$LOCAL_DIR" ls-files --error-unmatch .env' in script
+
+
+def test_sync_script_loads_deploy_config_outside_repository():
+    script = SCRIPT_PATH.read_text(encoding="utf-8")
+
+    assert 'DEPLOY_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/household-assets/deploy.env"' in script
+    assert 'source "$DEPLOY_CONFIG"' in script
+    assert script.index('source "$DEPLOY_CONFIG"') < script.index(': "${DEPLOY_SERVER:?')
