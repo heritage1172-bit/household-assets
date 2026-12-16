@@ -253,7 +253,7 @@ class TestCreateUser:
         assert resp.status_code == 200
         assert resp.json()["success"] is True
         query_args = mock_db.execute.call_args_list[-1][0]
-        assert query_args[0] == "INSERT INTO users (用户, 密码, 角色) VALUES (%s, %s, %s)"
+        assert query_args[0] == "INSERT INTO users (用户, 密码, 角色, 状态) VALUES (%s, %s, %s, 'active')"
         assert query_args[1][0] == "newuser"
         assert query_args[1][2] == "member"
 

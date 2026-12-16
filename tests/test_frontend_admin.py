@@ -190,7 +190,8 @@ class TestAdminFrontend(unittest.TestCase):
 
         self.assertIn('type="text" id="filterStartDate"', html)
         self.assertIn('type="text" id="filterEndDate"', html)
-        self.assertIn('type="date" id="tradeDate"', html)
+        self.assertIn('type="text" id="tradeDate"', html)
+        self.assertIn('class="date-input w-full"', html)
         self.assertIn("formatDateForInput(t.日期)", js)
 
     def test_trade_table_uses_no_scroll_compact_layout(self):

@@ -75,9 +75,16 @@ class TestFrontendAuthBehavior(unittest.TestCase):
             now += 60 * 60 * 1000 + 1;
             listeners.click();
 
-            assert.strictEqual(store.authToken, undefined);
-            assert.strictEqual(store.lastActivity, undefined);
-            assert.strictEqual(context.window.location.href, '/login.html');
+            setImmediate(() => {
+                try {
+                    assert.strictEqual(store.authToken, undefined);
+                    assert.strictEqual(store.lastActivity, undefined);
+                    assert.strictEqual(context.window.location.href, '/login.html');
+                } catch (error) {
+                    console.error(error);
+                    process.exit(1);
+                }
+            });
             """
         )
 
@@ -87,8 +94,16 @@ class TestFrontendAuthBehavior(unittest.TestCase):
             store.authToken = 'token-without-expiry';
 
             assert.strictEqual(context.isLoggedIn(), false);
-            assert.strictEqual(store.authToken, undefined);
-            assert.strictEqual(context.window.location.href, '/login.html');
+
+            setImmediate(() => {
+                try {
+                    assert.strictEqual(store.authToken, undefined);
+                    assert.strictEqual(context.window.location.href, '/login.html');
+                } catch (error) {
+                    console.error(error);
+                    process.exit(1);
+                }
+            });
             """
         )
 
@@ -99,8 +114,16 @@ class TestFrontendAuthBehavior(unittest.TestCase):
             store.tokenExpiresAt = '999999999999abc';
 
             assert.strictEqual(context.isLoggedIn(), false);
-            assert.strictEqual(store.authToken, undefined);
-            assert.strictEqual(context.window.location.href, '/login.html');
+
+            setImmediate(() => {
+                try {
+                    assert.strictEqual(store.authToken, undefined);
+                    assert.strictEqual(context.window.location.href, '/login.html');
+                } catch (error) {
+                    console.error(error);
+                    process.exit(1);
+                }
+            });
             """
         )
 

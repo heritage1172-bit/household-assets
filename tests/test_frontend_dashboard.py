@@ -239,16 +239,20 @@ class TestDashboardFrontend(unittest.TestCase):
         self.assertIn("window.location.origin", api_js)
         self.assertNotIn("apiBaseUrl = 'http://localhost:8000'", api_js)
 
-    def test_ai_chat_is_admin_only(self):
+    def test_ai_chat_is_available_to_all_authenticated_users(self):
         shell_js = SHELL_JS.read_text(encoding="utf-8")
         ai_js = AI_CHAT_JS.read_text(encoding="utf-8")
+        ask_py = (PROJECT_ROOT / "backend" / "routes" / "ask.py").read_text(encoding="utf-8")
 
         # AI chat HTML is injected dynamically by dashboard-shell.js
         self.assertIn('id="aiChatFab"', shell_js)
         self.assertIn('id="aiChatDialog"', shell_js)
 
-        # Access control logic resides in dashboard-ai-chat.js
-        self.assertIn("getUserRole() === 'admin'", ai_js)
+        # 所有已登录用户都可以使用，后端按账户权限过滤数据
+        self.assertIn("if (!getUserRole()) {", ai_js)
+        self.assertNotIn("getUserRole() === 'admin'", ai_js)
+        self.assertIn("permissions = get_user_permissions(username)", ask_py)
+        self.assertIn("if not is_admin:", ask_py)
         self.assertIn("fab.classList.remove('hidden');", ai_js)
         self.assertIn("dialog.classList.add('hidden-dialog');", ai_js)
 
@@ -257,8 +261,8 @@ class TestDashboardFrontend(unittest.TestCase):
 
         expected_scripts = [
             "/static/js/auth.js",
-            "/static/js/dashboard-shell.js",
             "/static/js/api.js",
+            "/static/js/dashboard-shell.js",
             "/static/js/filter-components.js",
             "/static/js/dashboard.js",
             "/static/js/dashboard-utils.js",
@@ -330,6 +334,9 @@ class TestDashboardFrontend(unittest.TestCase):
             "账户",
             "持有人",
             "名称",
+            "数量",
+            "净值",
+            "计算净值",
             "投资类型",
             "投资子类型",
             "清仓次数",
@@ -409,7 +416,7 @@ class TestDashboardFrontend(unittest.TestCase):
         self.assertIn(".detail-table-container {", css)
         self.assertIn("max-height: 600px;", css)
         self.assertIn("overflow-y: auto;", css)
-        self.assertIn("overflow-x: hidden;", css)
+        self.assertIn("overflow-x: auto;", css)
         self.assertIn(".detail-table-container thead th {", css)
         self.assertIn("position: sticky;", css)
         self.assertIn("top: 0;", css)

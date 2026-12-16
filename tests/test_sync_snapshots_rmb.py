@@ -67,6 +67,7 @@ def test_select_pending_rmb_snapshots_includes_missing_and_null_rmb_value_rows()
             "代码": "Au99.99",
             "日期": pd.Timestamp("2026-05-18"),
             "清仓次数": 0,
+            "数量": 100.0,
             "计算金额(本币)": 1098465.17,
         },
         {
@@ -75,6 +76,7 @@ def test_select_pending_rmb_snapshots_includes_missing_and_null_rmb_value_rows()
             "代码": "513870",
             "日期": pd.Timestamp("2026-05-18"),
             "清仓次数": 0,
+            "数量": 1000.0,
             "计算金额(本币)": 915235.20,
         },
         {
@@ -83,6 +85,7 @@ def test_select_pending_rmb_snapshots_includes_missing_and_null_rmb_value_rows()
             "代码": "TLT",
             "日期": pd.Timestamp("2026-05-18"),
             "清仓次数": 0,
+            "数量": 500.0,
             "计算金额(本币)": 116851.91,
         },
     ])
@@ -93,6 +96,7 @@ def test_select_pending_rmb_snapshots_includes_missing_and_null_rmb_value_rows()
             "代码": "Au99.99",
             "日期": pd.Timestamp("2026-05-18"),
             "清仓次数": 0,
+            "数量": 100.0,
             "净值(人民币)": None,
             "计算金额(人民币)": None,
         },
@@ -102,6 +106,7 @@ def test_select_pending_rmb_snapshots_includes_missing_and_null_rmb_value_rows()
             "代码": "513870",
             "日期": pd.Timestamp("2026-05-18"),
             "清仓次数": 0,
+            "数量": 1000.0,
             "净值(人民币)": 1.93,
             "计算金额(人民币)": 915235.20,
         },
