@@ -72,7 +72,7 @@ rsync -avz --delete \
 echo ""
 echo "[2/4] 同步 .env 配置..."
 
-rsync -avz --chmod=F600 "$ENV_FILE" "$SERVER:$REMOTE_DIR/.env"
+rsync -avz "$ENV_FILE" "$SERVER:$REMOTE_DIR/.env"
 ssh "$SERVER" "chmod 600 '$REMOTE_DIR/.env'"
 
 # 3. 检查并安装新增的 Python 依赖

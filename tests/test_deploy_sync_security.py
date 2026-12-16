@@ -18,7 +18,7 @@ def test_sync_script_syncs_env_separately_with_restricted_permissions():
 
     assert "--exclude '.env'" in script
     assert "\"$LOCAL_DIR/\"" in script
-    assert 'rsync -avz --chmod=F600 "$ENV_FILE" "$SERVER:$REMOTE_DIR/.env"' in script
+    assert 'rsync -avz "$ENV_FILE" "$SERVER:$REMOTE_DIR/.env"' in script
     assert "chmod 600 '$REMOTE_DIR/.env'" in script
     assert 'git -C "$LOCAL_DIR" check-ignore -q .env' in script
     assert 'git -C "$LOCAL_DIR" ls-files --error-unmatch .env' in script
